@@ -13,6 +13,18 @@ export interface AudiusTrack {
   parentalWarningType?: string;
 }
 
+export interface AudiusArtist {
+  id: string;
+  name: string;
+  handle: string;
+  bio: string;
+  avatar: string;
+  cover: string;
+  followerCount: number;
+  trackCount: number;
+  isVerified: boolean;
+}
+
 export interface MusicTrack {
   id: string;
   title: string;
@@ -44,4 +56,5 @@ export interface CuratedPlaylist {
   kind: "clean" | "popular" | "mood" | "genre";
   gradient: string;
   icon: string;
+  cover: string;
 }
