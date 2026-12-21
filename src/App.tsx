@@ -226,12 +226,20 @@ export default function App() {
       const artistPromise = kind
         ? Promise.resolve([] as AudiusArtist[])
         : searchArtists(query, apiKey, 12);
-      const [trackOutcome, artistOutcome] = await Promise.allSettled([trackPromise, artistPromise]);
+      const applePromise = appleToken
+        ? searchAppleTracks(query, appleToken, appleStorefront, 25).catch(() => [] as MusicTrack[])
+        : Promise.resolve([] as MusicTrack[]);
+      const [trackOutcome, artistOutcome, appleOutcome] = await Promise.allSettled([trackPromise, artistPromise, applePromise]);
       let items: MusicTrack[] = [];
       if (trackOutcome.status === "fulfilled") items = trackOutcome.value;
       else setError(trackOutcome.reason instanceof Error ? trackOutcome.reason.message : "Не удалось выполнить поиск треков.");
       if (artistOutcome.status === "fulfilled") setArtistResults(artistOutcome.value);
       else if (trackOutcome.status === "rejected") throw artistOutcome.reason;
+      if (appleOutcome.status === "fulfilled") {
+        const appleItems = appleOutcome.value;
+        const seen = new Set(items.map((item) => `${item.title.toLowerCase()}|${item.artist.toLowerCase()}`));
+        items = [...items, ...appleItems.filter((item) => !seen.has(`${item.title.toLowerCase()}|${item.artist.toLowerCase()}`))];
+      }
       if (kind === "clean") items = items.filter((t) => t.isInstrumental && !t.isExplicit);
       setResults(items);
       if (kind === "clean" && !items.length) notify("Нет инструментальных треков с подходящими метаданными.");
@@ -240,7 +248,7 @@ export default function App() {
       setArtistResults([]);
       setError(e instanceof Error ? e.message : "Ошибка поиска.");
     } finally { setBusy(false); }
-  }, [apiKey, trending, notify]);
+  }, [apiKey, trending, notify, appleToken, appleStorefront]);
 
   const openArtist = async (artist: AudiusArtist) => {
     setPage("artist"); setMobileOpen(false); setSelectedArtist(artist);
@@ -290,15 +298,16 @@ export default function App() {
     const list = results.length ? results : trending;
     if (!list.length) return;
     const index = list.findIndex((t) => t.id === current?.id);
-    setCurrent(list[shuffle ? Math.floor(Math.random() * list.length) : (index + 1) % list.length]);
-  }, [results, trending, current, shuffle]);
+    const target = list[shuffle ? Math.floor(Math.random() * list.length) : (index + 1) % list.length];
+    play(target);
+  }, [results, trending, current, shuffle, play]);
 
   const previous = () => {
-    if (audio.current && position > 3) { audio.current.currentTime = 0; return; }
+    if (current?.source !== "AppleMusic" && audio.current && position > 3) { audio.current.currentTime = 0; return; }
     const list = results.length ? results : trending;
     if (!list.length) return;
     const index = list.findIndex((t) => t.id === current?.id);
-    setCurrent(list[index <= 0 ? list.length - 1 : index - 1]);
+    play(list[index <= 0 ? list.length - 1 : index - 1]);
   };
 
   const submitSearch = (event: FormEvent) => { event.preventDefault(); void findMusic(search); };
