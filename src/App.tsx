@@ -5,21 +5,22 @@ import {
   Volume2, VolumeX, X, CircleAlert,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { getStreamUrl, getTrendingTracks, searchTracks } from "./lib/audius";
+import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
 import { getApiKey, getFavorites, getPlaylists, saveApiKey, saveFavorites, savePlaylists } from "./lib/storage";
-import type { CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
+import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
 
-type Page = "home" | "search" | "library" | "favorites" | "settings";
+type Page = "home" | "search" | "artist" | "library" | "favorites" | "settings";
 
 const collections: CuratedPlaylist[] = [
-  { id: "clean", title: "Без мата", subtitle: "Инструментал и чистое звучание", query: "instrumental clean no vocals", kind: "clean", gradient: "linear-gradient(135deg,#455e82,#18243a)", icon: "☁" },
-  { id: "best", title: "Лучшее", subtitle: "Популярное за неделю", query: "popular", kind: "popular", gradient: "linear-gradient(135deg,#7547aa,#201537)", icon: "✦" },
-  { id: "chill", title: "Для чилла", subtitle: "Lo-fi, downtempo и ambient", query: "lofi chill ambient", kind: "mood", gradient: "linear-gradient(135deg,#4f8d91,#182e46)", icon: "☾" },
-  { id: "workout", title: "Для тренировок", subtitle: "Энергия и высокий темп", query: "workout energetic electronic", kind: "mood", gradient: "linear-gradient(135deg,#b65a39,#361e2b)", icon: "↗" },
-  { id: "night", title: "Ночная поездка", subtitle: "Synthwave и ночная электроника", query: "synthwave night drive", kind: "mood", gradient: "linear-gradient(135deg,#4e4c9d,#17162f)", icon: "◒" },
-  { id: "study", title: "Для учёбы", subtitle: "Музыка для концентрации", query: "focus study instrumental", kind: "mood", gradient: "linear-gradient(135deg,#967c4e,#302a20)", icon: "⌁" },
-  { id: "rap", title: "Рэп и хип-хоп", subtitle: "Новые имена и знакомый звук", query: "hip hop rap", kind: "genre", gradient: "linear-gradient(135deg,#a84f64,#321c31)", icon: "♫" },
-  { id: "electro", title: "Электроника", subtitle: "House, techno и EDM", query: "electronic house techno", kind: "genre", gradient: "linear-gradient(135deg,#348eaa,#172e4b)", icon: "⌬" },
+  { id: "clean", title: "Без мата", subtitle: "Инструментал и чистое звучание", query: "instrumental clean no vocals", kind: "clean", gradient: "linear-gradient(135deg,#455e82,#18243a)", icon: "☁", cover: "/covers/clean.svg" },
+  { id: "best", title: "Лучшее", subtitle: "Популярное за неделю", query: "popular", kind: "popular", gradient: "linear-gradient(135deg,#7547aa,#201537)", icon: "✦", cover: "/covers/best.svg" },
+  { id: "chill", title: "Для чилла", subtitle: "Lo-fi, downtempo и ambient", query: "lofi chill ambient", kind: "mood", gradient: "linear-gradient(135deg,#4f8d91,#182e46)", icon: "☾", cover: "/covers/chill.svg" },
+  { id: "workout", title: "Для тренировок", subtitle: "Энергия и высокий темп", query: "workout energetic electronic", kind: "mood", gradient: "linear-gradient(135deg,#b65a39,#361e2b)", icon: "↗", cover: "/covers/workout.svg" },
+  { id: "night", title: "Ночная поездка", subtitle: "Synthwave и ночная электроника", query: "synthwave night drive", kind: "mood", gradient: "linear-gradient(135deg,#4e4c9d,#17162f)", icon: "◒", cover: "/covers/night-drive.svg" },
+  { id: "study", title: "Для учёбы", subtitle: "Музыка для концентрации", query: "focus study instrumental", kind: "mood", gradient: "linear-gradient(135deg,#967c4e,#302a20)", icon: "⌁", cover: "/covers/study.svg" },
+  { id: "rap", title: "Рэп и хип-хоп", subtitle: "Новые имена и знакомый звук", query: "hip hop rap", kind: "genre", gradient: "linear-gradient(135deg,#a84f64,#321c31)", icon: "♫", cover: "/covers/rap.svg" },
+  { id: "electro", title: "Электроника", subtitle: "House, techno и EDM", query: "electronic house techno", kind: "genre", gradient: "linear-gradient(135deg,#348eaa,#172e4b)", icon: "⌬", cover: "/covers/electronic.svg" },
+  { id: "soundtracks", title: "Саундтреки", subtitle: "Музыка с атмосферой кино", query: "cinematic soundtrack ambient", kind: "genre", gradient: "linear-gradient(135deg,#5b668b,#182039)", icon: "✧", cover: "/covers/soundtracks.svg" },
 ];
 
 const time = (seconds: number) => {
@@ -63,6 +64,12 @@ export default function App() {
   const [keyDraft, setKeyDraft] = useState(() => getApiKey() || import.meta.env.VITE_AUDIUS_API_KEY || "");
   const [trending, setTrending] = useState<MusicTrack[]>([]);
   const [results, setResults] = useState<MusicTrack[]>([]);
+  const [artistResults, setArtistResults] = useState<AudiusArtist[]>([]);
+  const [selectedArtist, setSelectedArtist] = useState<AudiusArtist | null>(null);
+  const [artistTracks, setArtistTracks] = useState<MusicTrack[]>([]);
+  const [artistOffset, setArtistOffset] = useState(0);
+  const [artistHasMore, setArtistHasMore] = useState(false);
+  const [artistLoading, setArtistLoading] = useState(false);
   const [favorites, setFavorites] = useState<MusicTrack[]>(getFavorites);
   const [playlists, setPlaylists] = useState<UserPlaylist[]>(getPlaylists);
   const [search, setSearch] = useState("");
@@ -143,16 +150,61 @@ export default function App() {
   const findMusic = useCallback(async (query: string, title?: string, kind?: CuratedPlaylist["kind"]) => {
     if (!query.trim()) return;
     setPage("search"); setMobileOpen(false); setHeading(title || `Поиск: ${query}`);
-    setActiveCollection(null); setSelectedPlaylist(null); setBusy(true); setError("");
+    setActiveCollection(null); setSelectedPlaylist(null); setSelectedArtist(null);
+    setBusy(true); setError(""); setArtistResults([]);
     try {
-      let items = kind === "popular" && trending.length ? trending : await searchTracks(query, apiKey, 40);
+      const trackPromise = kind === "popular" && trending.length
+        ? Promise.resolve(trending)
+        : searchTracks(query, apiKey, 40);
+      const artistPromise = kind
+        ? Promise.resolve([] as AudiusArtist[])
+        : searchArtists(query, apiKey, 12);
+      const [trackOutcome, artistOutcome] = await Promise.allSettled([trackPromise, artistPromise]);
+      let items: MusicTrack[] = [];
+      if (trackOutcome.status === "fulfilled") items = trackOutcome.value;
+      else setError(trackOutcome.reason instanceof Error ? trackOutcome.reason.message : "Не удалось выполнить поиск треков.");
+      if (artistOutcome.status === "fulfilled") setArtistResults(artistOutcome.value);
+      else if (trackOutcome.status === "rejected") throw artistOutcome.reason;
       if (kind === "clean") items = items.filter((t) => t.isInstrumental && !t.isExplicit);
       setResults(items);
       if (kind === "clean" && !items.length) notify("Нет инструментальных треков с подходящими метаданными.");
     } catch (e) {
-      setResults([]); setError(e instanceof Error ? e.message : "Ошибка поиска.");
+      setResults([]);
+      setArtistResults([]);
+      setError(e instanceof Error ? e.message : "Ошибка поиска.");
     } finally { setBusy(false); }
   }, [apiKey, trending, notify]);
+
+  const openArtist = async (artist: AudiusArtist) => {
+    setPage("artist"); setMobileOpen(false); setSelectedArtist(artist);
+    setArtistTracks([]); setArtistOffset(0); setArtistHasMore(false);
+    setArtistLoading(true); setError("");
+    try {
+      const [profile, firstTracks] = await Promise.all([
+        getArtistProfile(artist.id, apiKey),
+        getArtistTracks(artist.id, apiKey, 0, 100),
+      ]);
+      setSelectedArtist(profile);
+      setArtistTracks(firstTracks);
+      setArtistOffset(firstTracks.length);
+      setArtistHasMore(firstTracks.length === 100);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось загрузить страницу исполнителя.");
+    } finally { setArtistLoading(false); }
+  };
+
+  const loadMoreArtistTracks = async () => {
+    if (!selectedArtist || artistLoading || !artistHasMore) return;
+    setArtistLoading(true);
+    try {
+      const more = await getArtistTracks(selectedArtist.id, apiKey, artistOffset, 100);
+      setArtistTracks((old) => [...old, ...more.filter((track) => !old.some((item) => item.id === track.id))]);
+      setArtistOffset((old) => old + more.length);
+      setArtistHasMore(more.length === 100);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось загрузить следующую страницу.");
+    } finally { setArtistLoading(false); }
+  };
 
   const openCollection = (collection: CuratedPlaylist) => {
     setActiveCollection(collection);
@@ -198,6 +250,7 @@ export default function App() {
   };
 
   const title = page === "home" ? "Открой для себя музыку" : page === "search" ? heading :
+    page === "artist" ? (selectedArtist?.name || "Исполнитель") :
     page === "library" ? (selectedUserPlaylist?.name || "Моя музыка") :
     page === "favorites" ? "Избранное" : "Настройки";
 
@@ -258,21 +311,43 @@ export default function App() {
             <div className="hero-foot"><span>◉ Найди свой ритм</span><span>01 / DISCOVER</span></div>
           </section>
           <section className="section"><div className="section-title"><div><small>ПОД ТВОЁ НАСТРОЕНИЕ</small><h2>Подборки для тебя</h2></div><span className="muted">8 подборок</span></div>
-            <div className="collection-grid">{collections.map((c) => <button className="collection-card" key={c.id} onClick={() => openCollection(c)}><div className="collection-art" style={{background:c.gradient}}><b>{c.icon}</b><i><Play size={16} fill="currentColor"/></i></div><strong>{c.title}</strong><span>{c.subtitle}</span></button>)}</div>
+            <div className="collection-grid">{collections.map((c) => <button className="collection-card" key={c.id} onClick={() => openCollection(c)}><div className="collection-art" style={{background:c.gradient}}><img src={c.cover} alt="" loading="lazy"/><i><Play size={16} fill="currentColor"/></i></div><strong>{c.title}</strong><span>{c.subtitle}</span></button>)}</div>
           </section>
           <section className="section"><div className="section-title"><div><small>СЕЙЧАС СЛУШАЮТ</small><h2>Популярное на Audius</h2></div><button className="link-button" onClick={() => {setPage("search");setResults(trending);setHeading("Популярное на Audius");}}>Смотреть всё <ArrowRight size={14}/></button></div>
             {busy && !trending.length ? <div className="loading"><span/>Загружаем музыкальный каталог…</div> : trackTable(trending.slice(0, 12))}
           </section>
           <section className="section"><div className="promo"><div><small>ТВОЯ КОЛЛЕКЦИЯ</small><h2>Собери музыку,<br/>которая звучит как ты.</h2><p>Создавай плейлисты и сохраняй любимые открытия.</p><button className="button primary" onClick={createPlaylist}><Plus size={15}/>Создать плейлист</button></div><Disc3 size={120}/></div></section>
+          <section className="section ecosystem">
+            <div className="section-title"><div><small>ОДНА КОМАНДА · НЕСКОЛЬКО ПРОЕКТОВ</small><h2>Экосистема MyAI</h2></div><a className="link-button" href="https://github.com/compmoy47-sudo" target="_blank" rel="noreferrer">Все проекты <ArrowRight size={14}/></a></div>
+            <div className="ecosystem-grid">
+              <a className="ecosystem-card ecosystem-current" href="https://github.com/compmoy47-sudo/MyAI-music" target="_blank" rel="noreferrer"><span className="ecosystem-icon"><AudioLines size={22}/></span><b>MyAI Music</b><span>Музыка и персональные подборки</span><em>Текущий проект</em></a>
+              <a className="ecosystem-card" href="https://github.com/compmoy47-sudo/MyAI_MegaHack" target="_blank" rel="noreferrer"><span className="ecosystem-icon"><Sparkles size={22}/></span><b>MyAI MegaHack</b><span>Инструменты и настройки Geometry Dash</span><em>Открыть проект ↗</em></a>
+              <a className="ecosystem-card" href="https://github.com/compmoy47-sudo/gdsolver" target="_blank" rel="noreferrer"><span className="ecosystem-icon"><Activity size={22}/></span><b>GD Solver</b><span>Поиск прохождений Geometry Dash</span><em>Открыть проект ↗</em></a>
+              <div className="ecosystem-card ecosystem-soon"><span className="ecosystem-icon"><Disc3 size={22}/></span><b>GD Coach</b><span>Тренер и анализ игрового прогресса</span><em>Следующий проект MyAI</em></div>
+            </div>
+          </section>
         </>}
 
         {page === "search" && <>
           {activeCollection && <div className="collection-banner"><span>{activeCollection.icon}</span><div><small>ТЕМАТИЧЕСКАЯ ПОДБОРКА</small><h2>{activeCollection.title}</h2><p>{activeCollection.subtitle}</p></div></div>}
           {activeCollection?.kind === "clean" && <div className="info-note">Подборка отбирает инструментальные треки и исключает явные explicit-метки. Метаданные источника не позволяют гарантировать отсутствие ненормативной лексики во всех записях.</div>}
-          <div className="section-title results-title"><div><small>МУЗЫКАЛЬНЫЙ КАТАЛОГ</small><h2>{heading}</h2></div><span className="muted">{results.length} треков</span></div>
+          {artistResults.length > 0 && <div className="artist-search-block"><div className="section-title"><div><small>ИСПОЛНИТЕЛИ</small><h2>Найденные артисты</h2></div><span className="muted">{artistResults.length}</span></div><div className="artist-grid">{artistResults.map((artist) => <button className="artist-card" key={artist.id} onClick={() => void openArtist(artist)}><span className="artist-avatar">{artist.avatar ? <img src={artist.avatar} alt="" loading="lazy"/> : <AudioLines size={22}/>}</span><b>{artist.name}</b><small>@{artist.handle || "Audius"}</small><em>{shortNumber(artist.followerCount)} подписчиков</em></button>)}</div></div>}
+            <div className="section-title results-title"><div><small>МУЗЫКАЛЬНЫЙ КАТАЛОГ</small><h2>{heading}</h2></div><span className="muted">{results.length} треков</span></div>
           {busy ? <div className="loading"><span/>Ищем музыку…</div> : trackTable(results)}
         </>}
 
+
+        {page === "artist" && selectedArtist && <section className="section artist-page">
+          <div className="artist-hero" style={selectedArtist.cover ? { backgroundImage: `linear-gradient(90deg,rgba(10,9,20,.96),rgba(10,9,20,.58)),url("${selectedArtist.cover}")` } : undefined}>
+            <div className="artist-large-avatar">{selectedArtist.avatar ? <img src={selectedArtist.avatar} alt="" /> : <AudioLines size={38}/>}</div>
+            <div className="artist-hero-copy"><small>ИСПОЛНИТЕЛЬ · AUDIUS</small><h2>{selectedArtist.name}{selectedArtist.isVerified && <span className="verified-mark">✓</span>}</h2><p>@{selectedArtist.handle}</p><div className="artist-stats"><span><b>{shortNumber(selectedArtist.followerCount)}</b> подписчиков Audius</span><span><b>{selectedArtist.trackCount || artistTracks.length}</b> треков в профиле</span></div></div>
+            <button className="button primary artist-play-all" disabled={!artistTracks.length} onClick={() => artistTracks[0] && play(artistTracks[0])}><Play size={16} fill="currentColor"/>Слушать</button>
+          </div>
+          <div className="info-note">Здесь показаны публичные треки, опубликованные этим профилем в Audius. Это не полная дискография на всех музыкальных площадках и не подтверждение порога 500 000 слушателей Яндекс Музыки.</div>
+          <div className="section-title"><div><small>ДОСТУПНЫЕ РЕЛИЗЫ</small><h2>Треки исполнителя</h2></div><span className="muted">{artistTracks.length} загружено</span></div>
+          {artistLoading && !artistTracks.length ? <div className="loading"><span/>Загружаем дискографию…</div> : trackTable(artistTracks)}
+          {artistHasMore && <div className="load-more-wrap"><button className="button subtle" onClick={() => void loadMoreArtistTracks()} disabled={artistLoading}>{artistLoading ? "Загрузка…" : "Загрузить ещё треки"}</button></div>}
+        </section>}
         {page === "favorites" && <>
           <div className="library-banner"><div className="heart-block"><Heart size={32} fill="currentColor"/></div><div><small>ТВОИ СОХРАНЕНИЯ</small><h2>Избранное</h2><p>{favorites.length} сохранённых треков</p></div></div>
           {trackTable(favorites)}
@@ -300,6 +375,12 @@ export default function App() {
       </div></div>
     </main>
 
+    <nav className="mobile-tabs" aria-label="Основная навигация">
+      <button className={page === "home" ? "selected" : ""} onClick={() => go("home")}><Home size={18}/><span>Главная</span></button>
+      <button className={page === "search" ? "selected" : ""} onClick={() => go("search")}><Search size={18}/><span>Поиск</span></button>
+      <button className={page === "library" ? "selected" : ""} onClick={() => go("library")}><Library size={18}/><span>Медиатека</span></button>
+      <button className={page === "favorites" ? "selected" : ""} onClick={() => go("favorites")}><Heart size={18}/><span>Избранное</span></button>
+    </nav>
     <footer className="player">
       <div className="now-playing">{current ? <Cover track={current}/> : <div className="player-empty"><Music2 size={21}/></div>}<div><b>{current?.title || "Выбери свой трек"}</b><span>{current?.artist || "Музыка начнётся здесь"}</span></div>{current && <button className={likedIds.has(current.id)?"tiny-icon liked":"tiny-icon"} onClick={()=>like(current)}><Heart size={16} fill={likedIds.has(current.id)?"currentColor":"none"}/></button>}</div>
       <div className="player-center"><div className="player-buttons"><button className={shuffle?"control selected":"control"} onClick={()=>setShuffle(!shuffle)} aria-label="Перемешать"><Shuffle size={16}/></button><button className="control" onClick={previous} aria-label="Предыдущий"><SkipBack size={18} fill="currentColor"/></button><button className="main-play" onClick={()=>current?play(current):trending[0]&&play(trending[0])} aria-label="Играть">{playing?<Pause size={17} fill="currentColor"/>:<Play size={17} fill="currentColor"/>}</button><button className="control" onClick={next} aria-label="Следующий"><SkipForward size={18} fill="currentColor"/></button><button className={repeat?"control selected":"control"} onClick={()=>setRepeat(!repeat)} aria-label="Повтор"><Repeat2 size={16}/></button></div>
