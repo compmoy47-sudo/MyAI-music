@@ -127,7 +127,7 @@ for (const sourceArtist of work) {
         metricPeriod: sourceArtist.metric_period,
         metricSource: sourceArtist.metric_source,
         artistProfileUrl: sourceArtist.artist_profile_url || "",
-        verifiedAt: new Date().toISOString(),
+        importedAt: new Date().toISOString(),
       },
       musicbrainz: {
         id: match.id,
