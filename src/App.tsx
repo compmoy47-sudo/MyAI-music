@@ -311,6 +311,33 @@ export default function App() {
   };
 
   const submitSearch = (event: FormEvent) => { event.preventDefault(); void findMusic(search); };
+  const saveAppleSettings = () => {
+    const storefront = appleStorefrontDraft.trim().toLowerCase();
+    if (!/^[a-z]{2}$/.test(storefront)) {
+      notify("Storefront должен быть двухбуквенным кодом страны, например de или us.");
+      return;
+    }
+    saveAppleToken(appleTokenDraft);
+    saveAppleStorefront(storefront);
+    setAppleToken(appleTokenDraft.trim());
+    setAppleStorefront(storefront);
+    notify(appleTokenDraft.trim() ? "Настройки Apple Music сохранены" : "Токен Apple Music удалён");
+  };
+
+  const testAppleSettings = async () => {
+    setBusy(true); setError("");
+    try {
+      const items = await searchAppleTracks("The Weeknd", appleTokenDraft.trim(), appleStorefrontDraft.trim().toLowerCase(), 1);
+      saveAppleToken(appleTokenDraft);
+      saveAppleStorefront(appleStorefrontDraft.trim().toLowerCase());
+      setAppleToken(appleTokenDraft.trim());
+      setAppleStorefront(appleStorefrontDraft.trim().toLowerCase());
+      notify(`Apple Music подключён · тестовый поиск вернул ${items.length} результата`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось проверить Apple Music.");
+    } finally { setBusy(false); }
+  };
+
   const saveKey = () => {
     saveApiKey(keyDraft); setKey(keyDraft.trim()); setError("");
     notify(keyDraft.trim() ? "API-ключ сохранён на этом устройстве" : "API-ключ удалён");
@@ -444,9 +471,19 @@ export default function App() {
             <div className="security">ⓘ Используй только публичный API Key. Не вставляй Bearer Token или секрет приложения. Ключ хранится локально в этом браузере и не отправляется на наш сервер.</div>
             {error && <div className="settings-error">{error}</div>}
           </div>
+          <div className="settings-card provider-later">
+            <div className="provider-head"><div className="provider-logo licensed">A</div><div><b>Apple Music</b><span>Большой лицензированный каталог</span></div><label className={appleToken ? "badge ok" : "badge later"}>{appleToken ? "Токен сохранён" : "Не подключён"}</label></div>
+            <p>Официальный каталог Apple Music расширяет поиск песен. Для полного воспроизведения понадобится авторизация каждого пользователя и его собственная подписка Apple Music. Без подписки доступны только preview-фрагменты, если они предоставлены правообладателем.</p>
+            <label className="input-label" htmlFor="apple-token">Apple Music Developer Token (JWT)</label>
+            <input id="apple-token" className="api-input" type="password" autoComplete="off" value={appleTokenDraft} onChange={(e) => setAppleTokenDraft(e.target.value)} placeholder="Вставь Developer Token"/>
+            <label className="input-label storefront-label" htmlFor="apple-storefront">Storefront (страна каталога)</label>
+            <input id="apple-storefront" className="api-input" maxLength={2} value={appleStorefrontDraft} onChange={(e) => setAppleStorefrontDraft(e.target.value)} placeholder="de"/>
+            <div className="settings-buttons"><button className="button primary" onClick={saveAppleSettings}><Check size={15}/>Сохранить</button><button className="button subtle" disabled={busy || !appleTokenDraft.trim()} onClick={() => void testAppleSettings()}><Activity size={15}/>Проверить поиск</button><a href="https://developer.apple.com/documentation/applemusicapi/generating_developer_tokens" target="_blank" rel="noreferrer">Как получить токен <ArrowRight size={14}/></a></div>
+            <div className="security">Токен хранится локально на этом устройстве. Никогда не загружай сюда файл закрытого ключа .p8 или его содержимое — нужен только подписанный Developer Token.</div>
+          </div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo jamendo">J</div><div><b>Jamendo</b><span>Независимая музыка</span></div><label className="badge later">Позже</label></div><p>Добавим после регистрации API Client ID и проверки условий использования. Для коммерческого использования требуется отдельное согласование лицензии.</p></div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo licensed">♫</div><div><b>Лицензированные каталоги</b><span>Лейблы и дистрибьюторы</span></div><label className="badge later">Планируется</label></div><p>Подключение крупных каталогов возможно через официальные договоры с правообладателями.</p></div>
-          <div className="settings-foot">Версия 0.1.0 · Избранное и плейлисты пока хранятся на этом устройстве.</div>
+          <div className="settings-foot">Версия 0.2.0 · Избранное и плейлисты пока хранятся на этом устройстве. Каталоги Audius и Apple Music можно искать вместе.</div>
         </section>}
       </div></div>
     </main>
