@@ -1,4 +1,4 @@
-import type { AudiusTrack, MusicTrack } from "../types";
+import type { AudiusArtist, AudiusTrack, MusicTrack } from "../types";
 
 const API_BASE = "https://api.audius.co/v1";
 
@@ -59,6 +59,74 @@ export async function searchTracks(query: string, apiKey: string, limit = 40): P
 export async function getTrendingTracks(apiKey: string): Promise<MusicTrack[]> {
   const params = new URLSearchParams({ limit: "30", time: "week" });
   const result = await request<AudiusTrack[]>(`/tracks/trending?${params.toString()}`, apiKey);
+  return result.map(normalizeTrack);
+}
+
+
+interface AudiusUser {
+  id: string;
+  name?: string;
+  handle?: string;
+  bio?: string;
+  profile_picture?: { _150x150?: string; _480x480?: string } | string | null;
+  cover_photo?: { _640x?: string; _2000x?: string } | string | null;
+  follower_count?: number;
+  track_count?: number;
+  is_verified?: boolean;
+}
+
+function imageUrl(value: AudiusUser["profile_picture"]): string {
+  if (typeof value === "string") return value;
+  return value?._480x480 || value?._150x150 || "";
+}
+
+function coverUrl(value: AudiusUser["cover_photo"]): string {
+  if (typeof value === "string") return value;
+  return value?._2000x || value?._640x || "";
+}
+
+function normalizeArtist(user: AudiusUser): AudiusArtist {
+  return {
+    id: user.id,
+    name: user.name || user.handle || "Unknown artist",
+    handle: user.handle || "",
+    bio: user.bio || "",
+    avatar: imageUrl(user.profile_picture),
+    cover: coverUrl(user.cover_photo),
+    followerCount: Number(user.follower_count || 0),
+    trackCount: Number(user.track_count || 0),
+    isVerified: Boolean(user.is_verified),
+  };
+}
+
+export async function searchArtists(query: string, apiKey: string, limit = 12): Promise<AudiusArtist[]> {
+  const params = new URLSearchParams({ query, limit: String(limit) });
+  const result = await request<AudiusUser[]>(`/users/search?${params.toString()}`, apiKey);
+  return result.map(normalizeArtist);
+}
+
+export async function getArtistProfile(id: string, apiKey: string): Promise<AudiusArtist> {
+  const result = await request<AudiusUser>(`/users/${encodeURIComponent(id)}`, apiKey);
+  return normalizeArtist(result);
+}
+
+export async function getArtistTracks(
+  id: string,
+  apiKey: string,
+  offset = 0,
+  limit = 100,
+): Promise<MusicTrack[]> {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+    filter_tracks: "public",
+    sort_method: "release_date",
+    sort_direction: "desc",
+  });
+  const result = await request<AudiusTrack[]>(
+    `/users/${encodeURIComponent(id)}/tracks?${params.toString()}`,
+    apiKey,
+  );
   return result.map(normalizeTrack);
 }
 
