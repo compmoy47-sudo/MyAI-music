@@ -93,3 +93,7 @@
   .artist-play-all{margin-left:0;align-self:center;height:34px}
   .artist-hero-copy p{font-size:10px}
 }
+
+.track-text .track-provider{font-size:7px;letter-spacing:1.15px;color:#a38de4;font-weight:700}
+.external-track-link{font-size:14px;text-decoration:none;color:#a995ed;line-height:1}
+.storefront-label{margin-top:13px}
