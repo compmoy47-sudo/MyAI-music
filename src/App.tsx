@@ -46,14 +46,14 @@ function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd 
     </button>
     <button className="track-info" onClick={() => onPlay(track)}>
       <Cover track={track} small/>
-      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small></span>
+      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small><small className="track-provider">{track.source === "AppleMusic" ? "APPLE MUSIC" : "AUDIUS"}</small></span>
     </button>
     <span className="track-genre">{track.genre}</span>
     <span className="track-count">{track.playCount ? shortNumber(track.playCount) : "—"}</span>
     <span className="track-time">{time(track.duration)}</span>
     <div className="track-buttons">
       <button className={liked ? "tiny-icon liked" : "tiny-icon"} onClick={() => onLike(track)} aria-label="Избранное"><Heart size={16} fill={liked ? "currentColor" : "none"}/></button>
-      <button className="tiny-icon" onClick={() => onAdd(track)} aria-label="Добавить в плейлист"><Plus size={16}/></button>
+      <button className="tiny-icon" onClick={() => onAdd(track)} aria-label="Добавить в плейлист"><Plus size={16}/></button>{track.source === "AppleMusic" && track.appleMusicUrl && <a className="tiny-icon external-track-link" href={track.appleMusicUrl} target="_blank" rel="noreferrer" aria-label="Открыть в Apple Music" title="Открыть в Apple Music">↗</a>}
     </div>
   </div>;
 }
@@ -196,6 +196,9 @@ export default function App() {
     }
 
     setAppleMusicActive(false);
+    if (current?.source === "AppleMusic" && appleMusicActive) {
+      void getAppleMusicInstance(appleToken, appleStorefront).then((music) => music.pause()).catch(() => undefined);
+    }
   }, [current, appleMusicActive, appleToken, appleStorefront, notify]);
 
   const like = (track: MusicTrack) => setFavorites((old) => {
