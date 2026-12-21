@@ -1,52 +1,79 @@
 # MyAI Music
 
-A cross-platform music discovery and player project. The first milestone is a responsive web/PWA client backed by a provider adapter architecture.
+MyAI Music is a cross-platform music discovery and player project. The project is designed around independent catalog providers and explicit playback-rights checks.
 
-## Current MVP
+## Current release line
 
-- Audius search and trending catalog integration.
-- Track playback through the provider's stream endpoint.
-- Curated discovery shelves and starter playlists.
+**0.2.0 — Desktop packaging and catalog expansion foundation**
+
+- Responsive Web/PWA client.
+- Tauri 2 Windows desktop installer (.exe, NSIS).
+- Audius search, trending discovery and public-track streaming.
+- Thematic playlist artwork and starter playlists.
 - Local favorites and user-created playlists.
-- Responsive layout suitable for desktop and mobile browsers.
-- PWA manifest and GitHub Actions build checks.
+- MusicBrainz-based discography indexing tool for authorized artist lists.
+- Provider-neutral catalog and rights roadmap.
 
-## Music catalog scope
+## Important music-catalog distinction
 
-This project does **not** copy or mirror third-party catalogs. Each provider is queried through its supported API and playback is delegated to the provider's permitted stream endpoint. A result in a catalog does not imply worldwide playback rights.
+MyAI Music aims to index the available discography of artists whose verified Yandex Music monthly audience is at least 500,000 unique listeners. Yandex does not provide a public third-party bulk API that grants our app permission to copy its complete listener metrics, music database or streams.
 
-Audius is the first provider. Create a free Audius API key at https://api.audius.co/plans and add it in **Settings → Music sources**. The API key is intended for client use; never put an Audius Bearer Token or other server secret in the browser.
+A qualifying-artist list must therefore come from an authorized data feed, partner report or user-provided export with documented provenance. The catalog worker accepts a CSV with the columns in data/qualifying-artists.example.csv. It will not scrape or mirror Yandex Music.
 
-A Yandex Music-sized catalog requires contracts / licensing from labels, distributors and rightsholders. This codebase is designed so licensed providers can be added later; it does not promise access to every Yandex Music track.
+Music metadata and audio playback are separate:
+- Audius provides playable tracks through its API when the track is available.
+- MusicBrainz provides discography metadata, not audio streams; its public Web Service is rate-limited to one request per second and free use is for non-commercial purposes. Contact MetaBrainz before commercial use.
+- Apple Music offers a broad licensed catalog and user-authorized playback through MusicKit. It requires developer credentials and an Apple Music subscription for full playback; no credentials are embedded in this repository.
+- Jamendo API use beyond non-commercial purposes requires a licensing agreement.
+
+A track is marked playable only when the selected provider permits playback in the app. A metadata result must never be shown as if it were a working audio stream.
 
 ## Development
 
-Requirements: Node.js 20+ and npm.
+Requirements: Node.js 22+ and npm. For Windows desktop builds, install Rust stable and the Visual Studio C++ Build Tools (the GitHub Windows runner already has the required build environment).
 
-```bash
+~~~bash
 npm install
-cp .env.example .env
 npm run dev
-```
+~~~
 
-Set `VITE_AUDIUS_API_KEY` in `.env` or paste an API key in Settings. The key is stored locally in the current browser profile if entered in the UI.
+Open http://localhost:5173.
 
-```bash
-npm run typecheck
-npm run build
-npm run preview
-```
+### Build a Windows installer
 
-## Platforms
+~~~bash
+npm install
+npm run desktop:build
+~~~
 
-- **Web:** Vite production build.
-- **Android:** PWA install is supported as the first mobile milestone. A native Capacitor package is planned after the web player is stable.
-- **Windows:** desktop browser/PWA first; Tauri packaging is planned after the shared client stabilizes.
+The NSIS setup executable is produced under:
 
-## Content and clean-playlist policy
+~~~text
+src-tauri/target/release/bundle/nsis/
+~~~
 
-The “Без мата” shelf is conservative and must not be presented as a guarantee unless a provider supplies reliable explicit-content metadata or the recording is verified as instrumental/clean. Metadata-only checks cannot prove that lyrics are profanity-free.
+GitHub Actions also builds a Windows installer and uploads it as the MyAI-Music-Windows-Setup artifact on every push to main.
+
+## Catalog indexing tool
+
+Prepare an authorized audience report based on the CSV template and run:
+
+~~~bash
+npm run catalog:sync -- --input data/qualifying-artists.csv --threshold 500000
+~~~
+
+The worker resolves artists against MusicBrainz, pages through release groups/releases, captures tracklists and ISRCs where available, and saves incremental checkpoints. It uses a one-request-per-second limit. This indexes metadata; it does not create streaming rights.
+
+## Platform strategy
+
+- Web/PWA: responsive browser client.
+- Windows: Tauri desktop installer.
+- Android: native Tauri Android target is planned after the shared player and account sync are stable.
+
+## Project family
+
+MyAI Music will be one entry point into the wider MyAI ecosystem. Cross-project links and campaign tracking are documented in docs/GROWTH_PLAN.md.
 
 ## License
 
-The application source is licensed under the MIT License. This license does not grant rights to music, artwork, provider APIs, or trademarks.
+The application source is licensed under the MIT License. This license does not grant rights to music recordings, cover artwork, provider APIs, or third-party trademarks.
