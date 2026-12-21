@@ -1,0 +1,314 @@
+import {
+  Activity, ArrowRight, AudioLines, Check, ChevronDown, Disc3, Heart,
+  Home, Library, ListMusic, Menu, Music2, Pause, Play, Plus, Radio,
+  Repeat2, Search, Settings, Shuffle, SkipBack, SkipForward, Sparkles,
+  Volume2, VolumeX, X, CircleAlert,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { getStreamUrl, getTrendingTracks, searchTracks } from "./lib/audius";
+import { getApiKey, getFavorites, getPlaylists, saveApiKey, saveFavorites, savePlaylists } from "./lib/storage";
+import type { CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
+
+type Page = "home" | "search" | "library" | "favorites" | "settings";
+
+const collections: CuratedPlaylist[] = [
+  { id: "clean", title: "Без мата", subtitle: "Инструментал и чистое звучание", query: "instrumental clean no vocals", kind: "clean", gradient: "linear-gradient(135deg,#455e82,#18243a)", icon: "☁" },
+  { id: "best", title: "Лучшее", subtitle: "Популярное за неделю", query: "popular", kind: "popular", gradient: "linear-gradient(135deg,#7547aa,#201537)", icon: "✦" },
+  { id: "chill", title: "Для чилла", subtitle: "Lo-fi, downtempo и ambient", query: "lofi chill ambient", kind: "mood", gradient: "linear-gradient(135deg,#4f8d91,#182e46)", icon: "☾" },
+  { id: "workout", title: "Для тренировок", subtitle: "Энергия и высокий темп", query: "workout energetic electronic", kind: "mood", gradient: "linear-gradient(135deg,#b65a39,#361e2b)", icon: "↗" },
+  { id: "night", title: "Ночная поездка", subtitle: "Synthwave и ночная электроника", query: "synthwave night drive", kind: "mood", gradient: "linear-gradient(135deg,#4e4c9d,#17162f)", icon: "◒" },
+  { id: "study", title: "Для учёбы", subtitle: "Музыка для концентрации", query: "focus study instrumental", kind: "mood", gradient: "linear-gradient(135deg,#967c4e,#302a20)", icon: "⌁" },
+  { id: "rap", title: "Рэп и хип-хоп", subtitle: "Новые имена и знакомый звук", query: "hip hop rap", kind: "genre", gradient: "linear-gradient(135deg,#a84f64,#321c31)", icon: "♫" },
+  { id: "electro", title: "Электроника", subtitle: "House, techno и EDM", query: "electronic house techno", kind: "genre", gradient: "linear-gradient(135deg,#348eaa,#172e4b)", icon: "⌬" },
+];
+
+const time = (seconds: number) => {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  return `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, "0")}`;
+};
+const shortNumber = (n: number) => new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+
+function Cover({ track, small = false }: { track: MusicTrack; small?: boolean }) {
+  return <div className={small ? "cover cover-small" : "cover"}>
+    {track.artwork ? <img src={track.artwork} alt="" loading="lazy"/> : <AudioLines size={small ? 20 : 28}/>}
+  </div>;
+}
+
+function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd }: {
+  track: MusicTrack; index: number; active: boolean; playing: boolean; liked: boolean;
+  onPlay: (track: MusicTrack) => void; onLike: (track: MusicTrack) => void; onAdd: (track: MusicTrack) => void;
+}) {
+  return <div className={`track-row ${active ? "track-active" : ""}`}>
+    <button className="track-index" onClick={() => onPlay(track)} aria-label="Воспроизвести">
+      {active && playing ? <AudioLines size={16}/> : <><span>{index + 1}</span><Play className="hover-play" size={15} fill="currentColor"/></>}
+    </button>
+    <button className="track-info" onClick={() => onPlay(track)}>
+      <Cover track={track} small/>
+      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small></span>
+    </button>
+    <span className="track-genre">{track.genre}</span>
+    <span className="track-count">{track.playCount ? shortNumber(track.playCount) : "—"}</span>
+    <span className="track-time">{time(track.duration)}</span>
+    <div className="track-buttons">
+      <button className={liked ? "tiny-icon liked" : "tiny-icon"} onClick={() => onLike(track)} aria-label="Избранное"><Heart size={16} fill={liked ? "currentColor" : "none"}/></button>
+      <button className="tiny-icon" onClick={() => onAdd(track)} aria-label="Добавить в плейлист"><Plus size={16}/></button>
+    </div>
+  </div>;
+}
+
+export default function App() {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [page, setPage] = useState<Page>("home");
+  const [apiKey, setKey] = useState(() => getApiKey() || import.meta.env.VITE_AUDIUS_API_KEY || "");
+  const [keyDraft, setKeyDraft] = useState(() => getApiKey() || import.meta.env.VITE_AUDIUS_API_KEY || "");
+  const [trending, setTrending] = useState<MusicTrack[]>([]);
+  const [results, setResults] = useState<MusicTrack[]>([]);
+  const [favorites, setFavorites] = useState<MusicTrack[]>(getFavorites);
+  const [playlists, setPlaylists] = useState<UserPlaylist[]>(getPlaylists);
+  const [search, setSearch] = useState("");
+  const [heading, setHeading] = useState("Результаты поиска");
+  const [current, setCurrent] = useState<MusicTrack | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [position, setPosition] = useState(0);
+  const [volume, setVolume] = useState(0.8);
+  const [shuffle, setShuffle] = useState(false);
+  const [repeat, setRepeat] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const [activeCollection, setActiveCollection] = useState<CuratedPlaylist | null>(null);
+  const [selectedPlaylist, setSelectedPlaylist] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const selectedUserPlaylist = playlists.find((p) => p.id === selectedPlaylist) || null;
+  const likedIds = useMemo(() => new Set(favorites.map((t) => t.id)), [favorites]);
+
+  const notify = useCallback((message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 2400);
+  }, []);
+
+  useEffect(() => { saveFavorites(favorites); }, [favorites]);
+  useEffect(() => { savePlaylists(playlists); }, [playlists]);
+
+  const loadTrending = useCallback(async () => {
+    setBusy(true); setError("");
+    try {
+      const items = await getTrendingTracks(apiKey);
+      setTrending(items);
+      if (page === "home") setResults(items);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось подключиться к Audius.");
+    } finally { setBusy(false); }
+  }, [apiKey, page]);
+
+  useEffect(() => { void loadTrending(); }, [loadTrending]);
+
+  useEffect(() => {
+    if (!current || !audio.current) return;
+    const player = audio.current;
+    player.src = getStreamUrl(current.id, apiKey);
+    player.load();
+    void player.play().then(() => setPlaying(true)).catch(() => {
+      setPlaying(false); notify("Поток недоступен. Возможно, у трека есть ограничения.");
+    });
+  }, [current, apiKey, notify]);
+
+  useEffect(() => { if (audio.current) audio.current.volume = volume; }, [volume]);
+
+  const play = useCallback((track: MusicTrack) => {
+    if (current?.id === track.id && audio.current) {
+      if (audio.current.paused) void audio.current.play().catch(() => notify("Не удалось продолжить воспроизведение."));
+      else audio.current.pause();
+    } else { setPosition(0); setCurrent(track); }
+  }, [current, notify]);
+
+  const like = (track: MusicTrack) => setFavorites((old) => {
+    const exists = old.some((item) => item.id === track.id);
+    notify(exists ? "Удалено из избранного" : "Добавлено в избранное");
+    return exists ? old.filter((item) => item.id !== track.id) : [track, ...old];
+  });
+
+  const add = (track: MusicTrack) => setPlaylists((old) => {
+    if (!old.length) {
+      notify("Создан плейлист «Моя музыка»");
+      return [{ id: crypto.randomUUID(), name: "Моя музыка", tracks: [track], createdAt: Date.now() }];
+    }
+    if (old[0].tracks.some((item) => item.id === track.id)) { notify("Трек уже в первом плейлисте"); return old; }
+    notify(`Добавлено в «${old[0].name}»`);
+    return old.map((p, i) => i === 0 ? { ...p, tracks: [track, ...p.tracks] } : p);
+  });
+
+  const findMusic = useCallback(async (query: string, title?: string, kind?: CuratedPlaylist["kind"]) => {
+    if (!query.trim()) return;
+    setPage("search"); setMobileOpen(false); setHeading(title || `Поиск: ${query}`);
+    setActiveCollection(null); setSelectedPlaylist(null); setBusy(true); setError("");
+    try {
+      let items = kind === "popular" && trending.length ? trending : await searchTracks(query, apiKey, 40);
+      if (kind === "clean") items = items.filter((t) => t.isInstrumental && !t.isExplicit);
+      setResults(items);
+      if (kind === "clean" && !items.length) notify("Нет инструментальных треков с подходящими метаданными.");
+    } catch (e) {
+      setResults([]); setError(e instanceof Error ? e.message : "Ошибка поиска.");
+    } finally { setBusy(false); }
+  }, [apiKey, trending, notify]);
+
+  const openCollection = (collection: CuratedPlaylist) => {
+    setActiveCollection(collection);
+    void findMusic(collection.query, collection.title, collection.kind);
+    setActiveCollection(collection);
+  };
+
+  const createPlaylist = () => {
+    const name = window.prompt("Название нового плейлиста");
+    if (!name?.trim()) return;
+    const item = { id: crypto.randomUUID(), name: name.trim(), tracks: [], createdAt: Date.now() };
+    setPlaylists((old) => [item, ...old]); setSelectedPlaylist(item.id); setPage("library"); notify("Плейлист создан");
+  };
+
+  const next = useCallback(() => {
+    const list = results.length ? results : trending;
+    if (!list.length) return;
+    const index = list.findIndex((t) => t.id === current?.id);
+    setCurrent(list[shuffle ? Math.floor(Math.random() * list.length) : (index + 1) % list.length]);
+  }, [results, trending, current, shuffle]);
+
+  const previous = () => {
+    if (audio.current && position > 3) { audio.current.currentTime = 0; return; }
+    const list = results.length ? results : trending;
+    if (!list.length) return;
+    const index = list.findIndex((t) => t.id === current?.id);
+    setCurrent(list[index <= 0 ? list.length - 1 : index - 1]);
+  };
+
+  const submitSearch = (event: FormEvent) => { event.preventDefault(); void findMusic(search); };
+  const saveKey = () => {
+    saveApiKey(keyDraft); setKey(keyDraft.trim()); setError("");
+    notify(keyDraft.trim() ? "API-ключ сохранён на этом устройстве" : "API-ключ удалён");
+  };
+  const testKey = async () => {
+    setBusy(true); setError("");
+    try {
+      const items = await getTrendingTracks(keyDraft.trim());
+      saveApiKey(keyDraft); setKey(keyDraft.trim()); setTrending(items); setResults(items); setPage("home");
+      notify(`Подключено · получено ${items.length} треков`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Проверка не удалась."); }
+    finally { setBusy(false); }
+  };
+
+  const shownTracks = page === "favorites" ? favorites : page === "library" ? (selectedUserPlaylist?.tracks || []) : results;
+  const title = page === "home" ? "Открой для себя музыку" : page === "search" ? heading :
+    page === "library" ? (selectedUserPlaylist?.name || "Моя музыка") :
+    page === "favorites" ? "Избранное" : "Настройки";
+
+  const go = (target: Page) => {
+    setPage(target); setMobileOpen(false); setActiveCollection(null);
+    if (target !== "library") setSelectedPlaylist(null);
+    if (target === "home") setResults(trending);
+  };
+
+  const trackTable = (items: MusicTrack[]) => <div className="track-table">
+    <div className="track-head"><span>#</span><span>Название</span><span>Жанр</span><span>Прослушивания</span><span>Время</span><span/></div>
+    {items.map((track, i) => <TrackRow key={track.id} track={track} index={i} active={current?.id === track.id} playing={playing} liked={likedIds.has(track.id)} onPlay={play} onLike={like} onAdd={add}/>)}
+    {!items.length && !busy && <div className="empty"><Disc3 size={34}/><b>Здесь пока пусто</b><span>Попробуй поискать музыку или добавь треки в этот раздел.</span></div>}
+  </div>;
+
+  return <div className="app">
+    <aside className={mobileOpen ? "sidebar open" : "sidebar"}>
+      <div className="brand"><span className="brand-logo"><AudioLines size={21}/></span><span>MyAI <b>Music</b></span><button className="side-close" onClick={() => setMobileOpen(false)}><X size={18}/></button></div>
+      <div className="side-scroll">
+        <small className="nav-caption">МЕНЮ</small>
+        <button className={page === "home" ? "nav active" : "nav"} onClick={() => go("home")}><Home size={18}/>Главная</button>
+        <button className={page === "search" ? "nav active" : "nav"} onClick={() => go("search")}><Search size={18}/>Поиск</button>
+        <button className={page === "library" ? "nav active" : "nav"} onClick={() => go("library")}><Library size={18}/>Моя музыка</button>
+        <button className={page === "favorites" ? "nav active" : "nav"} onClick={() => go("favorites")}><Heart size={18}/>Избранное</button>
+        <div className="side-separator"/>
+        <div className="side-title"><small className="nav-caption">ТВОИ ПЛЕЙЛИСТЫ</small><button onClick={createPlaylist} aria-label="Создать плейлист"><Plus size={16}/></button></div>
+        {playlists.map((p) => <button key={p.id} className={selectedPlaylist === p.id ? "playlist-nav selected" : "playlist-nav"} onClick={() => {setSelectedPlaylist(p.id);setPage("library");setMobileOpen(false);}}><ListMusic size={15}/><span>{p.name}</span></button>)}
+        {!playlists.length && <span className="side-hint">Создай первый плейлист</span>}
+        <div className="side-separator"/>
+        <small className="nav-caption">ПОДБОРКИ</small>
+        {collections.slice(0, 5).map((c) => <button key={c.id} className="playlist-nav" onClick={() => openCollection(c)}><span className="nav-emoji">{c.icon}</span><span>{c.title}</span></button>)}
+      </div>
+      <div className="side-bottom"><button className="nav" onClick={() => go("settings")}><Settings size={18}/>Настройки</button><div className="source-status"><i className={apiKey ? "online" : ""}/> {apiKey ? "Audius подключён" : "Нужен API-ключ Audius"}</div></div>
+    </aside>
+    {mobileOpen && <button className="backdrop" onClick={() => setMobileOpen(false)} aria-label="Закрыть меню"/>}
+
+    <main className="main">
+      <header className="topbar">
+        <button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Меню"><Menu size={21}/></button>
+        <div className="back-buttons"><button onClick={() => go("home")} aria-label="Назад">‹</button><button onClick={() => go("home")} aria-label="Домой">›</button></div>
+        <form className="searchbox" onSubmit={submitSearch}><Search size={18}/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Песни, исполнители, альбомы..."/><kbd>ENTER</kbd></form>
+        <button className="profile" onClick={() => go("settings")}><span>M</span>Мой профиль<ChevronDown size={14}/></button>
+      </header>
+
+      <div className="content"><div className="content-inner">
+        <div className="page-heading"><div><div className="eyebrow"><Sparkles size={13}/> ТВОЯ МУЗЫКАЛЬНАЯ ВСЕЛЕННАЯ</div><h1>{title}</h1></div>
+          {page !== "settings" && <button className="button subtle" onClick={() => void loadTrending()}><Activity size={15}/>Обновить</button>}
+        </div>
+
+        {error && <div className="alert"><CircleAlert size={18}/><span>{error}</span><button onClick={() => go("settings")}>Настроить</button></div>}
+
+        {page === "home" && <>
+          <section className="hero">
+            <div className="hero-copy"><span className="hero-label"><i/> ПОДБОРКА ДНЯ</span><h2>Твой день.<br/><em>Твой саундтрек.</em></h2><p>Открывай новые треки, собирай любимое и находи музыку под любое настроение.</p>
+              <div className="hero-buttons"><button className="button primary" onClick={() => trending[0] ? play(trending[0]) : go("settings")}><Play size={16} fill="currentColor"/>Слушать сейчас</button><button className="button glass" onClick={() => openCollection(collections[2])}>Для чилла <ArrowRight size={15}/></button></div>
+            </div>
+            <div className="hero-art"><div className="orbit o1"/><div className="orbit o2"/><div className="vinyl"><div><AudioLines size={35}/></div></div><b>♫</b></div>
+            <div className="hero-foot"><span>◉ Найди свой ритм</span><span>01 / DISCOVER</span></div>
+          </section>
+          <section className="section"><div className="section-title"><div><small>ПОД ТВОЁ НАСТРОЕНИЕ</small><h2>Подборки для тебя</h2></div><span className="muted">8 подборок</span></div>
+            <div className="collection-grid">{collections.map((c) => <button className="collection-card" key={c.id} onClick={() => openCollection(c)}><div className="collection-art" style={{background:c.gradient}}><b>{c.icon}</b><i><Play size={16} fill="currentColor"/></i></div><strong>{c.title}</strong><span>{c.subtitle}</span></button>)}</div>
+          </section>
+          <section className="section"><div className="section-title"><div><small>СЕЙЧАС СЛУШАЮТ</small><h2>Популярное на Audius</h2></div><button className="link-button" onClick={() => {setPage("search");setResults(trending);setHeading("Популярное на Audius");}}>Смотреть всё <ArrowRight size={14}/></button></div>
+            {busy && !trending.length ? <div className="loading"><span/>Загружаем музыкальный каталог…</div> : trackTable(trending.slice(0, 12))}
+          </section>
+          <section className="section"><div className="promo"><div><small>ТВОЯ КОЛЛЕКЦИЯ</small><h2>Собери музыку,<br/>которая звучит как ты.</h2><p>Создавай плейлисты и сохраняй любимые открытия.</p><button className="button primary" onClick={createPlaylist}><Plus size={15}/>Создать плейлист</button></div><Disc3 size={120}/></div></section>
+        </>}
+
+        {page === "search" && <>
+          {activeCollection && <div className="collection-banner"><span>{activeCollection.icon}</span><div><small>ТЕМАТИЧЕСКАЯ ПОДБОРКА</small><h2>{activeCollection.title}</h2><p>{activeCollection.subtitle}</p></div></div>}
+          {activeCollection?.kind === "clean" && <div className="info-note">Подборка отбирает инструментальные треки и исключает явные explicit-метки. Метаданные источника не позволяют гарантировать отсутствие ненормативной лексики во всех записях.</div>}
+          <div className="section-title results-title"><div><small>МУЗЫКАЛЬНЫЙ КАТАЛОГ</small><h2>{heading}</h2></div><span className="muted">{results.length} треков</span></div>
+          {busy ? <div className="loading"><span/>Ищем музыку…</div> : trackTable(results)}
+        </>}
+
+        {page === "favorites" && <>
+          <div className="library-banner"><div className="heart-block"><Heart size={32} fill="currentColor"/></div><div><small>ТВОИ СОХРАНЕНИЯ</small><h2>Избранное</h2><p>{favorites.length} сохранённых треков</p></div></div>
+          {trackTable(favorites)}
+        </>}
+
+        {page === "library" && <>
+          <div className="library-head"><div><small>ТВОЯ КОЛЛЕКЦИЯ</small><h2>Плейлисты</h2></div><button className="button primary" onClick={createPlaylist}><Plus size={15}/>Новый плейлист</button></div>
+          <div className="user-playlists">{playlists.map((p,i) => <button key={p.id} className={selectedPlaylist===p.id?"user-playlist chosen":"user-playlist"} onClick={() => setSelectedPlaylist(p.id)}><div className={`user-cover tone-${i%4}`}><ListMusic size={27}/></div><b>{p.name}</b><span>{p.tracks.length} треков</span></button>)}<button className="user-playlist add-new" onClick={createPlaylist}><div className="user-cover"><Plus size={28}/></div><b>Создать плейлист</b><span>Собери свою музыку</span></button></div>
+          {selectedUserPlaylist && <div className="playlist-detail"><div className="section-title"><div><small>ТВОЙ ПЛЕЙЛИСТ</small><h2>{selectedUserPlaylist.name}</h2></div><button className="remove-playlist" onClick={() => {if(confirm("Удалить плейлист?")){setPlaylists((old)=>old.filter((p)=>p.id!==selectedPlaylist));setSelectedPlaylist(null);}}}>Удалить</button></div>{trackTable(selectedUserPlaylist.tracks)}</div>}
+        </>}
+
+        {page === "settings" && <section className="settings">
+          <div className="settings-intro"><div className="settings-symbol"><Settings size={24}/></div><div><small>MYAI MUSIC</small><h2>Настройки источников</h2><p>Подключай музыкальные каталоги.</p></div></div>
+          <div className="settings-card"><div className="provider-head"><div className="provider-logo">A</div><div><b>Audius</b><span>Открытый музыкальный каталог</span></div><label className={apiKey?"badge ok":"badge"}>{apiKey?"Ключ сохранён":"Не настроено"}</label></div>
+            <p>Audius предоставляет поиск треков, исполнителей и потоковое воспроизведение. Бесплатный API-ключ можно получить на портале разработчиков.</p>
+            <label className="input-label" htmlFor="api-key">Публичный API Key</label><input id="api-key" className="api-input" type="password" autoComplete="off" value={keyDraft} onChange={(e)=>setKeyDraft(e.target.value)} placeholder="Вставь Audius API Key"/>
+            <div className="settings-buttons"><button className="button primary" onClick={saveKey}><Check size={15}/>Сохранить</button><button className="button subtle" disabled={busy} onClick={() => void testKey()}><Activity size={15}/>Проверить</button><a href="https://api.audius.co/plans" target="_blank" rel="noreferrer">Получить API Key <ArrowRight size={14}/></a></div>
+            <div className="security">ⓘ Используй только публичный API Key. Не вставляй Bearer Token или секрет приложения. Ключ хранится локально в этом браузере и не отправляется на наш сервер.</div>
+            {error && <div className="settings-error">{error}</div>}
+          </div>
+          <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo jamendo">J</div><div><b>Jamendo</b><span>Независимая музыка</span></div><label className="badge later">Позже</label></div><p>Добавим после регистрации API Client ID и проверки условий использования. Для коммерческого использования требуется отдельное согласование лицензии.</p></div>
+          <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo licensed">♫</div><div><b>Лицензированные каталоги</b><span>Лейблы и дистрибьюторы</span></div><label className="badge later">Планируется</label></div><p>Подключение крупных каталогов возможно через официальные договоры с правообладателями.</p></div>
+          <div className="settings-foot">Версия 0.1.0 · Избранное и плейлисты пока хранятся на этом устройстве.</div>
+        </section>}
+      </div></div>
+    </main>
+
+    <footer className="player">
+      <div className="now-playing">{current ? <Cover track={current}/> : <div className="player-empty"><Music2 size={21}/></div>}<div><b>{current?.title || "Выбери свой трек"}</b><span>{current?.artist || "Музыка начнётся здесь"}</span></div>{current && <button className={likedIds.has(current.id)?"tiny-icon liked":"tiny-icon"} onClick={()=>like(current)}><Heart size={16} fill={likedIds.has(current.id)?"currentColor":"none"}/></button>}</div>
+      <div className="player-center"><div className="player-buttons"><button className={shuffle?"control selected":"control"} onClick={()=>setShuffle(!shuffle)} aria-label="Перемешать"><Shuffle size={16}/></button><button className="control" onClick={previous} aria-label="Предыдущий"><SkipBack size={18} fill="currentColor"/></button><button className="main-play" onClick={()=>current?play(current):trending[0]&&play(trending[0])} aria-label="Играть">{playing?<Pause size={17} fill="currentColor"/>:<Play size={17} fill="currentColor"/>}</button><button className="control" onClick={next} aria-label="Следующий"><SkipForward size={18} fill="currentColor"/></button><button className={repeat?"control selected":"control"} onClick={()=>setRepeat(!repeat)} aria-label="Повтор"><Repeat2 size={16}/></button></div>
+        <div className="timeline"><span>{time(position)}</span><input type="range" min="0" max={duration||100} value={Math.min(position,duration||100)} onChange={(e)=>{const v=Number(e.target.value);if(audio.current)audio.current.currentTime=v;setPosition(v);}} aria-label="Позиция"/><span>{time(duration)}</span></div>
+      </div>
+      <div className="player-volume">{volume===0?<VolumeX size={17}/>:<Volume2 size={17}/>}<input type="range" min="0" max="1" step=".01" value={volume} onChange={(e)=>setVolume(Number(e.target.value))} aria-label="Громкость"/></div>
+    </footer>
+    <audio ref={audio} onTimeUpdate={(e)=>setPosition(e.currentTarget.currentTime)} onLoadedMetadata={(e)=>setDuration(e.currentTarget.duration||0)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{if(repeat&&audio.current){audio.current.currentTime=0;void audio.current.play();}else next();}}/>
+    {toast && <div className="toast"><Check size={15}/>{toast}</div>}
+  </div>;
+}
