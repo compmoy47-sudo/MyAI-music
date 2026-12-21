@@ -1,6 +1,6 @@
 import {
   Activity, ArrowRight, AudioLines, Check, ChevronDown, Disc3, Heart,
-  Home, Library, ListMusic, Menu, Music2, Pause, Play, Plus, Radio,
+  Home, Library, ListMusic, Menu, Music2, Pause, Play, Plus,
   Repeat2, Search, Settings, Shuffle, SkipBack, SkipForward, Sparkles,
   Volume2, VolumeX, X, CircleAlert,
 } from "lucide-react";
@@ -197,7 +197,6 @@ export default function App() {
     finally { setBusy(false); }
   };
 
-  const shownTracks = page === "favorites" ? favorites : page === "library" ? (selectedUserPlaylist?.tracks || []) : results;
   const title = page === "home" ? "Открой для себя музыку" : page === "search" ? heading :
     page === "library" ? (selectedUserPlaylist?.name || "Моя музыка") :
     page === "favorites" ? "Избранное" : "Настройки";
