@@ -77,3 +77,8 @@ MyAI Music will be one entry point into the wider MyAI ecosystem. Cross-project 
 ## License
 
 The application source is licensed under the MIT License. This license does not grant rights to music recordings, cover artwork, provider APIs, or third-party trademarks.
+
+
+## Shared MyAI Cloud Catalog
+
+Search discoveries can be shared across users through the optional Supabase catalog. The app publishes track metadata and provider references only; it does not upload or redistribute audio. Favorites, history and private playlists remain local. To activate the shared catalog, apply [the migration](supabase/migrations/202612220001_cloud_catalog.sql) in Supabase and configure `VITE_SUPABASE_URL` plus `VITE_SUPABASE_ANON_KEY`. See [Cloud Catalog setup](docs/CLOUD_CATALOG_SETUP.md). Without these settings, the app continues to use provider search normally.
