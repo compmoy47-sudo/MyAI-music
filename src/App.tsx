@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
 import { getAppleMusicInstance, getAppleMusicPlaybackState, searchAppleTracks, startAppleMusicTrack, toggleAppleMusicPlayback } from "./lib/appleMusic";
 import { getApiKey, getAppleStorefront, getAppleToken, getFavorites, getPlaylists, saveApiKey, saveAppleStorefront, saveAppleToken, saveFavorites, savePlaylists } from "./lib/storage";
+import { publishDiscoveries, searchSharedCatalog } from "./lib/cloudCatalog";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
 
 type Page = "home" | "search" | "artist" | "library" | "favorites" | "settings";
@@ -244,6 +245,17 @@ export default function App() {
         items = [...items, ...appleItems.filter((item) => !seen.has(`${item.title.toLowerCase()}|${item.artist.toLowerCase()}`))];
       }
       if (kind === "clean") items = items.filter((t) => t.isInstrumental && !t.isExplicit);
+      // Share provider metadata so other MyAI Music users can reuse this discovery.
+      // A cloud outage must never break ordinary provider search.
+      try {
+        await publishDiscoveries(items);
+        const shared = await searchSharedCatalog(query, 40);
+        const seenShared = new Set(items.map((item) => `${item.source}:${item.id}`));
+        const additions = shared.filter((item) => !seenShared.has(`${item.source}:${item.id}`));
+        items = [...items, ...additions];
+      } catch (cloudError) {
+        console.warn("MyAI Cloud Catalog is unavailable; continuing with provider results.", cloudError);
+      }
       setResults(items);
       if (kind === "clean" && !items.length) notify("Нет инструментальных треков с подходящими метаданными.");
     } catch (e) {
