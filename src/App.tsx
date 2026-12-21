@@ -1,6 +1,6 @@
 import {
-  Activity, ArrowRight, AudioLines, Check, ChevronDown, Disc3, Heart,
-  Home, Library, ListMusic, Menu, Music2, Pause, Play, Plus,
+  Activity, ArrowRight, AudioLines, Check, ChevronDown, Disc3, Download, Heart,
+  Home, Library, ListMusic, Menu, Music2, Pause, Play, Plus, Upload,
   Repeat2, Search, Settings, Shuffle, SkipBack, SkipForward, Sparkles,
   Volume2, VolumeX, X, CircleAlert,
 } from "lucide-react";
@@ -60,6 +60,7 @@ function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd 
 
 export default function App() {
   const audio = useRef<HTMLAudioElement>(null);
+  const importInput = useRef<HTMLInputElement>(null);
   const [page, setPage] = useState<Page>("home");
   const [apiKey, setKey] = useState(() => getApiKey() || import.meta.env.VITE_AUDIUS_API_KEY || "");
   const [keyDraft, setKeyDraft] = useState(() => getApiKey() || import.meta.env.VITE_AUDIUS_API_KEY || "");
@@ -355,6 +356,61 @@ export default function App() {
     finally { setBusy(false); }
   };
 
+  const exportLibrary = () => {
+    const payload = {
+      format: "myai-music-library",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      favorites,
+      playlists,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "myai-music-library.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    notify("Резервная копия библиотеки скачана");
+  };
+
+  const importLibrary = async (file?: File) => {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text()) as {
+        format?: string;
+        favorites?: MusicTrack[];
+        playlists?: UserPlaylist[];
+      };
+      if (parsed.format !== "myai-music-library" || !Array.isArray(parsed.playlists) || !Array.isArray(parsed.favorites)) {
+        throw new Error("Это не резервная копия MyAI Music.");
+      }
+      const validTrack = (track: unknown): track is MusicTrack => {
+        if (!track || typeof track !== "object") return false;
+        const item = track as Partial<MusicTrack>;
+        return typeof item.id === "string" && typeof item.title === "string" &&
+          typeof item.artist === "string" && (item.source === "Audius" || item.source === "AppleMusic");
+      };
+      const importedPlaylists = parsed.playlists
+        .filter((playlist) => playlist && typeof playlist.id === "string" && typeof playlist.name === "string" && Array.isArray(playlist.tracks))
+        .map((playlist) => ({ ...playlist, tracks: playlist.tracks.filter(validTrack) }));
+      const importedFavorites = parsed.favorites.filter(validTrack);
+      setPlaylists((old) => {
+        const ids = new Set(old.map((playlist) => playlist.id));
+        return [...old, ...importedPlaylists.filter((playlist) => !ids.has(playlist.id))];
+      });
+      setFavorites((old) => {
+        const ids = new Set(old.map((track) => track.id));
+        return [...old, ...importedFavorites.filter((track) => !ids.has(track.id))];
+      });
+      notify(`Импортировано плейлистов: ${importedPlaylists.length}, избранных треков: ${importedFavorites.length}`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Не удалось импортировать библиотеку");
+    } finally {
+      if (importInput.current) importInput.current.value = "";
+    }
+  };
+
   const title = page === "home" ? "Открой для себя музыку" : page === "search" ? heading :
     page === "artist" ? (selectedArtist?.name || "Исполнитель") :
     page === "library" ? (selectedUserPlaylist?.name || "Моя музыка") :
@@ -460,7 +516,7 @@ export default function App() {
         </>}
 
         {page === "library" && <>
-          <div className="library-head"><div><small>ТВОЯ КОЛЛЕКЦИЯ</small><h2>Плейлисты</h2></div><button className="button primary" onClick={createPlaylist}><Plus size={15}/>Новый плейлист</button></div>
+          <div className="library-head"><div><small>ТВОЯ КОЛЛЕКЦИЯ</small><h2>Плейлисты</h2></div><div className="library-actions"><button className="button subtle" onClick={() => importInput.current?.click()}><Upload size={15}/>Импорт</button><button className="button subtle" onClick={exportLibrary}><Download size={15}/>Экспорт</button><button className="button primary" onClick={createPlaylist}><Plus size={15}/>Новый плейлист</button><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={(event) => void importLibrary(event.target.files?.[0])}/></div></div>
           <div className="user-playlists">{playlists.map((p,i) => <button key={p.id} className={selectedPlaylist===p.id?"user-playlist chosen":"user-playlist"} onClick={() => setSelectedPlaylist(p.id)}><div className={`user-cover tone-${i%4}`}><ListMusic size={27}/></div><b>{p.name}</b><span>{p.tracks.length} треков</span></button>)}<button className="user-playlist add-new" onClick={createPlaylist}><div className="user-cover"><Plus size={28}/></div><b>Создать плейлист</b><span>Собери свою музыку</span></button></div>
           {selectedUserPlaylist && <div className="playlist-detail"><div className="section-title"><div><small>ТВОЙ ПЛЕЙЛИСТ</small><h2>{selectedUserPlaylist.name}</h2></div><button className="remove-playlist" onClick={() => {if(confirm("Удалить плейлист?")){setPlaylists((old)=>old.filter((p)=>p.id!==selectedPlaylist));setSelectedPlaylist(null);}}}>Удалить</button></div>{trackTable(selectedUserPlaylist.tracks)}</div>}
         </>}

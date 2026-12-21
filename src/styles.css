@@ -97,3 +97,31 @@
 .track-text .track-provider{font-size:7px;letter-spacing:1.15px;color:#a38de4;font-weight:700}
 .external-track-link{font-size:14px;text-decoration:none;color:#a995ed;line-height:1}
 .storefront-label{margin-top:13px}
+
+
+/* v0.3 library portability and responsive refinements */
+.library-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.library-actions .button{white-space:nowrap}
+.track-row:focus-within{background:#ffffff0b}
+.collection-card:focus-visible,.user-playlist:focus-visible,.nav:focus-visible{outline:2px solid #b49aff;outline-offset:3px}
+.collection-art img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;display:block}
+.collection-art:after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,#09090f55);pointer-events:none}
+.collection-art>i{z-index:1}
+@media(max-width:1180px){
+  .content{padding-left:26px;padding-right:26px}
+  .topbar{padding-left:26px;padding-right:26px}
+  .library-actions{gap:6px}
+}
+@media(max-width:850px){
+  .library-head{align-items:flex-start;gap:14px;flex-direction:column}
+  .library-actions{width:100%;justify-content:flex-start}
+  .library-actions .button{flex:1}
+}
+@media(max-width:560px){
+  .library-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .library-actions .button{width:100%;min-width:0;padding:0 9px;font-size:10px}
+  .library-actions .button.primary{grid-column:1/-1}
+  .collection-art{aspect-ratio:1.15}
+  .collection-card strong{font-size:11px}
+  .collection-card>span{font-size:9px}
+}

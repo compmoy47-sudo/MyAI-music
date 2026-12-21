@@ -6,6 +6,12 @@ MyAI Music is a cross-platform music discovery and player project. The project i
 
 **0.2.0 — Desktop packaging and catalog expansion foundation**
 
+### Latest development update
+
+- Export the local music library (favorites and playlists) to a portable JSON backup.
+- Import a previous MyAI Music backup with basic format validation and duplicate protection.
+- Refine playlist artwork rendering and compact/mobile library controls.
+
 - Responsive Web/PWA client.
 - Tauri 2 Windows desktop installer (.exe, NSIS).
 - Audius search, trending discovery and public-track streaming.
