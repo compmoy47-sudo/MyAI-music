@@ -6,7 +6,8 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
-import { getApiKey, getFavorites, getPlaylists, saveApiKey, saveFavorites, savePlaylists } from "./lib/storage";
+import { getAppleMusicInstance, getAppleMusicPlaybackState, searchAppleTracks, startAppleMusicTrack, toggleAppleMusicPlayback } from "./lib/appleMusic";
+import { getApiKey, getAppleStorefront, getAppleToken, getFavorites, getPlaylists, saveApiKey, saveAppleStorefront, saveAppleToken, saveFavorites, savePlaylists } from "./lib/storage";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
 
 type Page = "home" | "search" | "artist" | "library" | "favorites" | "settings";
@@ -62,6 +63,11 @@ export default function App() {
   const [page, setPage] = useState<Page>("home");
   const [apiKey, setKey] = useState(() => getApiKey() || import.meta.env.VITE_AUDIUS_API_KEY || "");
   const [keyDraft, setKeyDraft] = useState(() => getApiKey() || import.meta.env.VITE_AUDIUS_API_KEY || "");
+  const [appleToken, setAppleToken] = useState(getAppleToken);
+  const [appleTokenDraft, setAppleTokenDraft] = useState(getAppleToken);
+  const [appleStorefront, setAppleStorefront] = useState(getAppleStorefront);
+  const [appleStorefrontDraft, setAppleStorefrontDraft] = useState(getAppleStorefront);
+  const [appleMusicActive, setAppleMusicActive] = useState(false);
   const [trending, setTrending] = useState<MusicTrack[]>([]);
   const [results, setResults] = useState<MusicTrack[]>([]);
   const [artistResults, setArtistResults] = useState<AudiusArtist[]>([]);
@@ -113,7 +119,7 @@ export default function App() {
   useEffect(() => { void loadTrending(); }, [loadTrending]);
 
   useEffect(() => {
-    if (!current || !audio.current) return;
+    if (!current || !audio.current || current.source === "AppleMusic") return;
     const player = audio.current;
     player.src = getStreamUrl(current.id, apiKey);
     player.load();
@@ -122,14 +128,75 @@ export default function App() {
     });
   }, [current, apiKey, notify]);
 
-  useEffect(() => { if (audio.current) audio.current.volume = volume; }, [volume]);
+  useEffect(() => {
+    if (audio.current) audio.current.volume = volume;
+    if (appleMusicActive && appleToken) {
+      void getAppleMusicInstance(appleToken, appleStorefront)
+        .then((music) => { music.player.volume = volume; })
+        .catch(() => undefined);
+    }
+  }, [volume, appleMusicActive, appleToken, appleStorefront]);
+
+  useEffect(() => {
+    if (!appleMusicActive || !appleToken) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      void getAppleMusicPlaybackState(appleToken, appleStorefront).then((state) => {
+        if (!active || !state) return;
+        setPosition(state.currentTime);
+        setDuration(state.duration);
+        setPlaying(state.isPlaying);
+      });
+    }, 500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [appleMusicActive, appleToken, appleStorefront]);
 
   const play = useCallback((track: MusicTrack) => {
-    if (current?.id === track.id && audio.current) {
-      if (audio.current.paused) void audio.current.play().catch(() => notify("Не удалось продолжить воспроизведение."));
-      else audio.current.pause();
-    } else { setPosition(0); setCurrent(track); }
-  }, [current, notify]);
+    if (current?.id === track.id) {
+      if (track.source === "AppleMusic" && appleMusicActive) {
+        void toggleAppleMusicPlayback(appleToken, appleStorefront)
+          .then(() => setPlaying((old) => !old))
+          .catch(() => notify("Apple Music не смог изменить состояние воспроизведения."));
+      } else if (audio.current) {
+        if (audio.current.paused) void audio.current.play().catch(() => notify("Не удалось продолжить воспроизведение."));
+        else audio.current.pause();
+      }
+      return;
+    }
+
+    setPosition(0);
+    setDuration(track.duration || 0);
+    setCurrent(track);
+
+    if (track.source === "AppleMusic") {
+      setAppleMusicActive(false);
+      if (audio.current) audio.current.pause();
+      if (appleToken && track.appleMusicId) {
+        void startAppleMusicTrack(track.appleMusicId, appleToken, appleStorefront)
+          .then(() => { setAppleMusicActive(true); setPlaying(true); })
+          .catch(() => {
+            if (track.previewUrl && audio.current) {
+              audio.current.src = track.previewUrl;
+              audio.current.load();
+              void audio.current.play().catch(() => notify("Apple Music preview недоступен."));
+            } else {
+              setPlaying(false);
+              notify("Для полного воспроизведения нужна авторизация и подписка Apple Music. Превью для этого трека нет.");
+            }
+          });
+      } else if (track.previewUrl && audio.current) {
+        audio.current.src = track.previewUrl;
+        audio.current.load();
+        void audio.current.play().catch(() => notify("Apple Music preview недоступен."));
+      } else {
+        setPlaying(false);
+        notify("Добавь Developer Token Apple Music или открой трек в Apple Music.");
+      }
+      return;
+    }
+
+    setAppleMusicActive(false);
+  }, [current, appleMusicActive, appleToken, appleStorefront, notify]);
 
   const like = (track: MusicTrack) => setFavorites((old) => {
     const exists = old.some((item) => item.id === track.id);
