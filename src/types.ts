@@ -29,6 +29,7 @@ export interface MusicTrack {
   id: string;
   title: string;
   artist: string;
+  albumName?: string;
   duration: number;
   artwork: string;
   genre: string;
