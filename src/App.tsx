@@ -155,7 +155,9 @@ export default function App() {
 
   const play = useCallback((track: MusicTrack) => {
     if (current?.id === track.id) {
-      if (track.source === "AppleMusic" && appleMusicActive) {
+      if (track.source === "iTunes" && !track.previewUrl) {
+        notify("У этого трека нет preview. Открой его в Apple Music по ссылке справа.");
+      } else if (track.source === "AppleMusic" && appleMusicActive) {
         void toggleAppleMusicPlayback(appleToken, appleStorefront)
           .then(() => setPlaying((old) => !old))
           .catch(() => notify("Apple Music не смог изменить состояние воспроизведения."));
