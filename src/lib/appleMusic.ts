@@ -219,7 +219,7 @@ export async function searchItunesTracks(query: string, limit = 50): Promise<Mus
     artist: song.artistName || "Неизвестный исполнитель",
     albumName: song.collectionName || "",
     duration: Math.max(0, Number(song.trackTimeMillis || 0) / 1000),
-    artwork: (song.artworkUrl100 || "").replace(/\\d+x\\d+bb\\./, "1000x1000bb."),
+    artwork: (song.artworkUrl100 || "").replace(/\d+x\d+bb\\./, "1000x1000bb."),
     genre: song.primaryGenreName || "Разное",
     mood: "",
     playCount: 0,
