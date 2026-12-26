@@ -30,7 +30,56 @@ const time = (seconds: number) => {
   return `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, "0")}`;
 };
 const shortNumber = (n: number) => new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 }).format(n);
-const featuredArtists = ["Серёга Пират", "nyan.mp3", "Mzlff", "Слава КПСС", "Lida"];
+const featuredArtists = [
+  "nyan.mp3",
+  "Серёга Пират",
+  "Mzlff",
+  "Слава КПСС",
+  "Lida",
+  "PHARAOH",
+  "Oxxxymiron",
+  "Скриптонит",
+  "Miyagi & Andy Panda",
+  "MACAN",
+  "OG Buda",
+  "Big Baby Tape",
+  "Mayot",
+  "Boulevard Depo",
+  "Хаски",
+  "ATL",
+  "Noize MC",
+  "Markul",
+  "Thomas Mraz",
+  "Feduk",
+  "Элджей",
+  "Кизару",
+  "ЛСП",
+  "Дора",
+  "Монеточка",
+  "Земфира",
+  "IC3PEAK",
+  "Мукка",
+  "pyrokinesis",
+  "Три дня дождя",
+  "ssshhhiiittt!",
+  "Дайте танк (!)",
+  "Кино",
+  "Король и Шут",
+  "Моргенштерн",
+  "Friendly Thug 52 NGG",
+  "The Weeknd",
+  "Billie Eilish",
+  "Travis Scott",
+  "Kendrick Lamar",
+  "Lana Del Rey",
+  "Daft Punk",
+  "Arctic Monkeys",
+  "Linkin Park",
+  "Imagine Dragons",
+  "Joji",
+  "Tyler, The Creator",
+  "Eminem"
+];
 const normalizeArtistName = (value: string) => value.toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 function Cover({ track, small = false }: { track: MusicTrack; small?: boolean }) {
