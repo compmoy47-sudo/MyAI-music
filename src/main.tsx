@@ -5,7 +5,7 @@ import "./styles.css";
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    const serviceWorkerUrl = new URL("sw.js", import.meta.env.BASE_URL).toString();
+    const serviceWorkerUrl = `${import.meta.env.BASE_URL}sw.js`;
     navigator.serviceWorker.register(serviceWorkerUrl).catch(() => undefined);
   });
 }
