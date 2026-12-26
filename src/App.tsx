@@ -618,7 +618,7 @@ export default function App() {
           </div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo jamendo">J</div><div><b>Jamendo</b><span>Независимая музыка</span></div><label className="badge later">Позже</label></div><p>Добавим после регистрации API Client ID и проверки условий использования. Для коммерческого использования требуется отдельное согласование лицензии.</p></div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo licensed">♫</div><div><b>Лицензированные каталоги</b><span>Лейблы и дистрибьюторы</span></div><label className="badge later">Планируется</label></div><p>Подключение крупных каталогов возможно через официальные договоры с правообладателями.</p></div>
-          <div className="settings-foot">Версия 0.2.0 · Избранное и плейлисты пока хранятся на этом устройстве. Каталоги Audius и Apple Music можно искать вместе.</div>
+          <div className="settings-foot">Версия 0.3.0 · Очередь, история, избранное и плейлисты хранятся на этом устройстве. Каталоги Audius и Apple Music можно искать вместе.</div>
         </section>}
       </div></div>
     </main>
