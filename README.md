@@ -4,7 +4,7 @@ MyAI Music is a cross-platform music discovery and player project. The project i
 
 ## Current release line
 
-**0.2.0 — Desktop packaging and catalog expansion foundation**
+**0.3.0 — Personal library and player upgrade**
 
 - Responsive Web/PWA client.
 - Tauri 2 Windows desktop installer (.exe, NSIS).
@@ -96,3 +96,13 @@ Search discoveries can be shared across users through the optional Supabase cata
 - Space toggles playback; Left/Right arrows switch tracks when focus is not inside a form field or clickable control.
 - Browser and desktop media-session metadata and media-key actions are exposed for supported browsers and operating systems.
 - Artist portraits use a clean circular crop without the heavy dark edge.
+
+
+## 0.3.0 — Personal library and player upgrade
+- Persistent playback queue with add-to-queue, remove, clear and manual reordering.
+- Automatic queue continuation before falling back to the current discovery list.
+- Local listening history with the latest 100 previously played tracks.
+- Follow artists from their Audius profile and keep them in a personal artist library on the home screen.
+- Sleep timer with 15, 30, 45 and 60 minute presets, accessible from the player.
+- Queue and sleep timer controls integrated into the compact player; queue layout adapts to mobile screens.
+- Queue, history and followed artists are stored locally on the current device/browser. Account sync is not yet enabled for this data.
