@@ -11,6 +11,7 @@ import { getApiKey, getAppleStorefront, getAppleToken, getFavorites, getPlaylist
 import { publishDiscoveries, searchSharedCatalog } from "./lib/cloudCatalog";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
 import { russianArtistGroups, russianArtists } from "./data/russianArtists";
+import ExternalSources from "./components/ExternalSources";
 
 type Page = "home" | "search" | "artist" | "library" | "favorites" | "queue" | "settings";
 
@@ -644,6 +645,7 @@ export default function App() {
         </>}
 
         {page === "search" && <>
+          <ExternalSources />
           {activeCollection && <div className="collection-banner"><span>{activeCollection.icon}</span><div><small>ТЕМАТИЧЕСКАЯ ПОДБОРКА</small><h2>{activeCollection.title}</h2><p>{activeCollection.subtitle}</p></div></div>}
           {activeCollection?.kind === "clean" && <div className="info-note">Подборка отбирает инструментальные треки и исключает явные explicit-метки. Метаданные источника не позволяют гарантировать отсутствие ненормативной лексики во всех записях.</div>}
           {artistResults.length > 0 && <div className="artist-search-block"><div className="section-title"><div><small>ИСПОЛНИТЕЛИ</small><h2>Найденные артисты</h2></div><span className="muted">{artistResults.length}</span></div><div className="artist-grid">{artistResults.map((artist) => <button className="artist-card" key={artist.id} onClick={() => void openArtist(artist)}><span className="artist-avatar">{artist.avatar ? <img src={artist.avatar} alt="" loading="lazy"/> : <AudioLines size={22}/>}</span><b>{artist.name}</b><small>@{artist.handle || "Audius"}</small><em>{shortNumber(artist.followerCount)} подписчиков</em></button>)}</div></div>}
