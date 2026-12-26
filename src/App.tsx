@@ -74,6 +74,7 @@ export default function App() {
   const [trending, setTrending] = useState<MusicTrack[]>([]);
   const [results, setResults] = useState<MusicTrack[]>([]);
   const [artistResults, setArtistResults] = useState<AudiusArtist[]>([]);
+  const [followedArtists, setFollowedArtists] = useState<AudiusArtist[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-followed-artists") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
   const [selectedArtist, setSelectedArtist] = useState<AudiusArtist | null>(null);
   const [artistTracks, setArtistTracks] = useState<MusicTrack[]>([]);
   const [artistOffset, setArtistOffset] = useState(0);
@@ -108,6 +109,7 @@ export default function App() {
   }, []);
 
   useEffect(() => { saveFavorites(favorites); }, [favorites]);
+  useEffect(() => { try { localStorage.setItem("myai-followed-artists", JSON.stringify(followedArtists)); } catch { /* Storage may be unavailable. */ } }, [followedArtists]);
   useEffect(() => { try { localStorage.setItem("myai-queue", JSON.stringify(queue)); } catch { /* Storage may be unavailable. */ } }, [queue]);
   useEffect(() => { try { localStorage.setItem("myai-history", JSON.stringify(history.slice(0,100))); } catch { /* Storage may be unavailable. */ } }, [history]);
   useEffect(() => { savePlaylists(playlists); }, [playlists]);
@@ -308,6 +310,12 @@ export default function App() {
     } finally { setArtistLoading(false); }
   };
 
+  const toggleFollowArtist = (artist: AudiusArtist) => setFollowedArtists((old) => {
+    const exists = old.some((item) => item.id === artist.id);
+    notify(exists ? "Исполнитель удалён из твоей медиатеки" : "Исполнитель добавлен в твою медиатеку");
+    return exists ? old.filter((item) => item.id !== artist.id) : [artist, ...old];
+  });
+
   const loadMoreArtistTracks = async () => {
     if (!selectedArtist || artistLoading || !artistHasMore) return;
     setArtistLoading(true);
@@ -507,6 +515,7 @@ export default function App() {
             <div className="hero-art"><div className="orbit o1"/><div className="orbit o2"/><div className="vinyl"><div><AudioLines size={35}/></div></div><b>♫</b></div>
             <div className="hero-foot"><span>◉ Найди свой ритм</span><span>01 / DISCOVER</span></div>
           </section>
+          {followedArtists.length > 0 && <section className="section followed-artists"><div className="section-title"><div><small>ТВОЯ МЕДИАТЕКА</small><h2>Любимые исполнители</h2></div><span className="muted">{followedArtists.length} подписок</span></div><div className="artist-grid">{followedArtists.map((artist) => <button className="artist-card" key={artist.id} onClick={() => void openArtist(artist)}><span className="artist-avatar">{artist.avatar ? <img src={artist.avatar} alt="" loading="lazy"/> : <AudioLines size={22}/>}</span><b>{artist.name}</b><small>@{artist.handle || "Audius"}</small><em>Открыть профиль</em></button>)}</div></section>}
           <section className="section artist-picks"><div className="section-title"><div><small>РУССКОЯЗЫЧНАЯ СЦЕНА</small><h2>Исполнители, которых ты знаешь</h2></div><span className="muted">Поиск по имени</span></div>
             <div className="artist-pick-list">{featuredArtists.map((name) => <button key={name} className="artist-pick" onClick={() => {setSearch(name); void findMusic(name, `Исполнитель: ${name}`);}}><span className="artist-pick-avatar">{name.slice(0,1)}</span><span>{name}</span><Search size={14}/></button>)}</div>
             <p className="artist-pick-note">Ищем официальные релизы и доступные превью в каталоге Apple, а также совпадения в Audius. Полная версия зависит от площадки и подписки.</p>
@@ -542,7 +551,7 @@ export default function App() {
           <div className="artist-hero" style={selectedArtist.cover ? { backgroundImage: `linear-gradient(90deg,rgba(10,9,20,.96),rgba(10,9,20,.58)),url("${selectedArtist.cover}")` } : undefined}>
             <div className="artist-large-avatar">{selectedArtist.avatar ? <img src={selectedArtist.avatar} alt="" /> : <AudioLines size={38}/>}</div>
             <div className="artist-hero-copy"><small>ИСПОЛНИТЕЛЬ · AUDIUS</small><h2>{selectedArtist.name}{selectedArtist.isVerified && <span className="verified-mark">✓</span>}</h2><p>@{selectedArtist.handle}</p><div className="artist-stats"><span><b>{shortNumber(selectedArtist.followerCount)}</b> подписчиков Audius</span><span><b>{selectedArtist.trackCount || artistTracks.length}</b> треков в профиле</span></div></div>
-            <button className="button primary artist-play-all" disabled={!artistTracks.length} onClick={() => artistTracks[0] && play(artistTracks[0])}><Play size={16} fill="currentColor"/>Слушать</button>
+            <div className="artist-hero-actions"><button className={followedArtists.some((artist) => artist.id === selectedArtist.id) ? "button subtle" : "button glass"} onClick={() => toggleFollowArtist(selectedArtist)}><Heart size={15} fill={followedArtists.some((artist) => artist.id === selectedArtist.id) ? "currentColor" : "none"}/>{followedArtists.some((artist) => artist.id === selectedArtist.id) ? "В медиатеке" : "Подписаться"}</button><button className="button primary artist-play-all" disabled={!artistTracks.length} onClick={() => artistTracks[0] && play(artistTracks[0])}><Play size={16} fill="currentColor"/>Слушать</button></div>
           </div>
           <div className="info-note">Здесь показаны публичные треки, опубликованные этим профилем в Audius. Это не полная дискография на всех музыкальных площадках и не подтверждение порога 500 000 слушателей Яндекс Музыки.</div>
           <div className="section-title"><div><small>ДОСТУПНЫЕ РЕЛИЗЫ</small><h2>Треки исполнителя</h2></div><span className="muted">{artistTracks.length} загружено</span></div>
