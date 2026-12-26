@@ -234,9 +234,11 @@ export default function App() {
       notify("Создан плейлист «Моя музыка»");
       return [{ id: crypto.randomUUID(), name: "Моя музыка", tracks: [track], createdAt: Date.now() }];
     }
-    if (old[0].tracks.some((item) => item.id === track.id)) { notify("Трек уже в первом плейлисте"); return old; }
-    notify(`Добавлено в «${old[0].name}»`);
-    return old.map((p, i) => i === 0 ? { ...p, tracks: [track, ...p.tracks] } : p);
+    const targetId = selectedPlaylist || old[0].id;
+    const target = old.find((playlist) => playlist.id === targetId) || old[0];
+    if (target.tracks.some((item) => item.id === track.id)) { notify("Этот трек уже есть в плейлисте «" + target.name + "»"); return old; }
+    notify("Добавлено в «" + target.name + "»");
+    return old.map((playlist) => playlist.id === target.id ? { ...playlist, tracks: [track, ...playlist.tracks] } : playlist);
   });
 
   const cycleSleepTimer = () => {
