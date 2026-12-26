@@ -256,6 +256,10 @@ export default function App() {
         }
       }
       items = [...merged.values()];
+      if (title?.startsWith("Исполнитель: ")) {
+        const requestedArtist = normalizeArtistName(title.slice("Исполнитель: ".length));
+        items = items.filter((item) => normalizeArtistName(item.artist).includes(requestedArtist));
+      }
       if (kind === "clean") items = items.filter((t) => t.isInstrumental && !t.isExplicit);
       // Share provider metadata so other MyAI Music users can reuse this discovery.
       // A cloud outage must never break ordinary provider search.
