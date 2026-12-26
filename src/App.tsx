@@ -2,7 +2,7 @@ import {
   Activity, ArrowRight, AudioLines, Check, ChevronDown, Disc3, Heart,
   Home, Library, ListMusic, ListPlus, Menu, Music2, Pause, Play, Plus,
   Repeat2, Search, Settings, Shuffle, SkipBack, SkipForward, Sparkles,
-  Volume2, VolumeX, X, CircleAlert, Trash2, ArrowUp, ArrowDown,
+  Volume2, VolumeX, X, CircleAlert, Trash2, ArrowUp, ArrowDown, Clock3,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
@@ -83,6 +83,8 @@ export default function App() {
   const [favorites, setFavorites] = useState<MusicTrack[]>(getFavorites);
   const [queue, setQueue] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-queue") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
   const [history, setHistory] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-history") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
+  const [sleepTimerMinutes, setSleepTimerMinutes] = useState(0);
+  const [sleepTimerEnd, setSleepTimerEnd] = useState(0);
   const [playlists, setPlaylists] = useState<UserPlaylist[]>(getPlaylists);
   const [search, setSearch] = useState("");
   const [heading, setHeading] = useState("Результаты поиска");
@@ -112,6 +114,16 @@ export default function App() {
   useEffect(() => { try { localStorage.setItem("myai-followed-artists", JSON.stringify(followedArtists)); } catch { /* Storage may be unavailable. */ } }, [followedArtists]);
   useEffect(() => { try { localStorage.setItem("myai-queue", JSON.stringify(queue)); } catch { /* Storage may be unavailable. */ } }, [queue]);
   useEffect(() => { try { localStorage.setItem("myai-history", JSON.stringify(history.slice(0,100))); } catch { /* Storage may be unavailable. */ } }, [history]);
+  useEffect(() => {
+    if (!sleepTimerEnd) return;
+    const timer = window.setInterval(() => {
+      if (Date.now() < sleepTimerEnd) return;
+      if (appleMusicActive && appleToken) void getAppleMusicInstance(appleToken, appleStorefront).then((music) => music.pause()).catch(() => undefined);
+      else audio.current?.pause();
+      setPlaying(false); setSleepTimerEnd(0); setSleepTimerMinutes(0); notify("Таймер сна остановил воспроизведение");
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [sleepTimerEnd, appleMusicActive, appleToken, appleStorefront, notify]);
   useEffect(() => { savePlaylists(playlists); }, [playlists]);
 
   const loadTrending = useCallback(async () => {
@@ -226,6 +238,14 @@ export default function App() {
     notify(`Добавлено в «${old[0].name}»`);
     return old.map((p, i) => i === 0 ? { ...p, tracks: [track, ...p.tracks] } : p);
   });
+
+  const cycleSleepTimer = () => {
+    const choices = [0, 15, 30, 45, 60];
+    const nextMinutes = choices[(choices.indexOf(sleepTimerMinutes) + 1) % choices.length];
+    setSleepTimerMinutes(nextMinutes);
+    setSleepTimerEnd(nextMinutes ? Date.now() + nextMinutes * 60000 : 0);
+    notify(nextMinutes ? "Таймер сна: " + nextMinutes + " мин." : "Таймер сна отключён");
+  };
 
   const enqueue = (track: MusicTrack) => { setQueue((old) => old.some((item) => item.id === track.id) ? old : [...old, track]); notify("Добавлено в очередь"); };
   const removeFromQueue = (id: string) => setQueue((old) => old.filter((item) => item.id !== id));
@@ -612,7 +632,7 @@ export default function App() {
       <div className="player-center"><div className="player-buttons"><button className={shuffle?"control selected":"control"} onClick={()=>setShuffle(!shuffle)} aria-label="Перемешать"><Shuffle size={16}/></button><button className="control" onClick={previous} aria-label="Предыдущий"><SkipBack size={18} fill="currentColor"/></button><button className="main-play" onClick={()=>current?play(current):trending[0]&&play(trending[0])} aria-label="Играть" title="Пробел — пауза/воспроизведение">{playing?<Pause size={17} fill="currentColor"/>:<Play size={17} fill="currentColor"/>}</button><button className="control" onClick={next} aria-label="Следующий"><SkipForward size={18} fill="currentColor"/></button><button className={repeat?"control selected":"control"} onClick={()=>setRepeat(!repeat)} aria-label="Повтор"><Repeat2 size={16}/></button></div>
         <div className="timeline"><span>{time(position)}</span><input type="range" min="0" max={duration||100} value={Math.min(position,duration||100)} onChange={(e)=>{const v=Number(e.target.value);if(audio.current)audio.current.currentTime=v;setPosition(v);}} aria-label="Позиция"/><span>{time(duration)}</span></div>
       </div>
-      <div className="player-volume">{volume===0?<VolumeX size={17}/>:<Volume2 size={17}/>}<input type="range" min="0" max="1" step=".01" value={volume} onChange={(e)=>setVolume(Number(e.target.value))} aria-label="Громкость"/><button className="tiny-icon queue-open" onClick={() => go("queue")} title={"Очередь: " + queue.length} aria-label="Открыть очередь"><ListMusic size={17}/><small>{queue.length}</small></button></div>
+      <div className="player-volume">{volume===0?<VolumeX size={17}/>:<Volume2 size={17}/>}<input type="range" min="0" max="1" step=".01" value={volume} onChange={(e)=>setVolume(Number(e.target.value))} aria-label="Громкость"/><button className={sleepTimerEnd ? "tiny-icon sleep-active" : "tiny-icon"} onClick={cycleSleepTimer} title={sleepTimerEnd ? "Таймер сна: " + Math.max(1, Math.ceil((sleepTimerEnd-Date.now())/60000)) + " мин. · нажми для смены" : "Таймер сна"} aria-label="Таймер сна"><Clock3 size={17}/>{sleepTimerEnd && <small>{Math.max(1, Math.ceil((sleepTimerEnd-Date.now())/60000))}</small>}</button><button className="tiny-icon queue-open" onClick={() => go("queue")} title={"Очередь: " + queue.length} aria-label="Открыть очередь"><ListMusic size={17}/><small>{queue.length}</small></button></div>
     </footer>
     <audio ref={audio} onTimeUpdate={(e)=>setPosition(e.currentTarget.currentTime)} onLoadedMetadata={(e)=>setDuration(e.currentTarget.duration||0)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{if(repeat&&audio.current){audio.current.currentTime=0;void audio.current.play();}else next();}}/>
     {toast && <div className="toast"><Check size={15}/>{toast}</div>}
