@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
-import { getAppleMusicInstance, getAppleMusicPlaybackState, searchAppleTracks, startAppleMusicTrack, toggleAppleMusicPlayback } from "./lib/appleMusic";
+import { getAppleMusicInstance, getAppleMusicPlaybackState, searchAppleTracks, searchItunesTracks, startAppleMusicTrack, toggleAppleMusicPlayback } from "./lib/appleMusic";
 import { getApiKey, getAppleStorefront, getAppleToken, getFavorites, getPlaylists, saveApiKey, saveAppleStorefront, saveAppleToken, saveFavorites, savePlaylists } from "./lib/storage";
 import { publishDiscoveries, searchSharedCatalog } from "./lib/cloudCatalog";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
@@ -30,6 +30,8 @@ const time = (seconds: number) => {
   return `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, "0")}`;
 };
 const shortNumber = (n: number) => new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+const featuredArtists = ["Серёга Пират", "Няна MP3", "Mzlff", "Слава КПСС", "Lida"];
+const normalizeArtistName = (value: string) => value.toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 function Cover({ track, small = false }: { track: MusicTrack; small?: boolean }) {
   return <div className={small ? "cover cover-small" : "cover"}>
@@ -47,7 +49,7 @@ function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd 
     </button>
     <button className="track-info" onClick={() => onPlay(track)}>
       <Cover track={track} small/>
-      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small><small className="track-provider">{track.source === "AppleMusic" ? "APPLE MUSIC" : "AUDIUS"}</small></span>
+      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small>{track.albumName && <small className="track-album">{track.albumName}</small>}<small className="track-provider">{track.source === "AppleMusic" ? "APPLE MUSIC" : "AUDIUS"}</small></span>
     </button>
     <span className="track-genre">{track.genre}</span>
     <span className="track-count">{track.playCount ? shortNumber(track.playCount) : "—"}</span>
@@ -233,17 +235,27 @@ export default function App() {
       const applePromise = appleToken
         ? searchAppleTracks(query, appleToken, appleStorefront, 25).catch(() => [] as MusicTrack[])
         : Promise.resolve([] as MusicTrack[]);
-      const [trackOutcome, artistOutcome, appleOutcome] = await Promise.allSettled([trackPromise, artistPromise, applePromise]);
+      const publicApplePromise = searchItunesTracks(query, 50).catch(() => [] as MusicTrack[]);
+      const [trackOutcome, artistOutcome, appleOutcome, publicAppleOutcome] = await Promise.allSettled([trackPromise, artistPromise, applePromise, publicApplePromise]);
       let items: MusicTrack[] = [];
       if (trackOutcome.status === "fulfilled") items = trackOutcome.value;
       else setError(trackOutcome.reason instanceof Error ? trackOutcome.reason.message : "Не удалось выполнить поиск треков.");
       if (artistOutcome.status === "fulfilled") setArtistResults(artistOutcome.value);
       else if (trackOutcome.status === "rejected") throw artistOutcome.reason;
-      if (appleOutcome.status === "fulfilled") {
-        const appleItems = appleOutcome.value;
-        const seen = new Set(items.map((item) => `${item.title.toLowerCase()}|${item.artist.toLowerCase()}`));
-        items = [...items, ...appleItems.filter((item) => !seen.has(`${item.title.toLowerCase()}|${item.artist.toLowerCase()}`))];
+      const allApple = [
+        ...(appleOutcome.status === "fulfilled" ? appleOutcome.value : []),
+        ...(publicAppleOutcome.status === "fulfilled" ? publicAppleOutcome.value : []),
+      ];
+      // Merge the same recording across providers, preferring official Apple artwork and previews.
+      const merged = new Map<string, MusicTrack>();
+      for (const item of [...items, ...allApple]) {
+        const key = `${normalizeArtistName(item.title)}|${normalizeArtistName(item.artist)}|${Math.round((item.duration || 0) / 5)}`;
+        const previous = merged.get(key);
+        if (!previous || (!previous.artwork && item.artwork) || (item.source === "AppleMusic" && !previous.previewUrl)) {
+          merged.set(key, { ...previous, ...item, albumName: item.albumName || previous?.albumName });
+        }
       }
+      items = [...merged.values()];
       if (kind === "clean") items = items.filter((t) => t.isInstrumental && !t.isExplicit);
       // Share provider metadata so other MyAI Music users can reuse this discovery.
       // A cloud outage must never break ordinary provider search.
@@ -428,7 +440,11 @@ export default function App() {
             <div className="hero-art"><div className="orbit o1"/><div className="orbit o2"/><div className="vinyl"><div><AudioLines size={35}/></div></div><b>♫</b></div>
             <div className="hero-foot"><span>◉ Найди свой ритм</span><span>01 / DISCOVER</span></div>
           </section>
-          <section className="section"><div className="section-title"><div><small>ПОД ТВОЁ НАСТРОЕНИЕ</small><h2>Подборки для тебя</h2></div><span className="muted">8 подборок</span></div>
+          <section className="section artist-picks"><div className="section-title"><div><small>РУССКОЯЗЫЧНАЯ СЦЕНА</small><h2>Исполнители, которых ты знаешь</h2></div><span className="muted">Поиск по имени</span></div>
+            <div className="artist-pick-list">{featuredArtists.map((name) => <button key={name} className="artist-pick" onClick={() => {setSearch(name); void findMusic(name, `Исполнитель: ${name}`);}}><span className="artist-pick-avatar">{name.slice(0,1)}</span><span>{name}</span><Search size={14}/></button>)}</div>
+            <p className="artist-pick-note">Ищем официальные релизы и доступные превью в каталоге Apple, а также совпадения в Audius. Полная версия зависит от площадки и подписки.</p>
+          </section>
+          <section className="section"><div className="section-title"><div><small>ПОД ТВОЁ НАСТРОЕНИЕ</small><h2>Подборки для тебя</h2></div><span className="muted">9 подборок</span></div>
             <div className="collection-grid">{collections.map((c) => <button className="collection-card" key={c.id} onClick={() => openCollection(c)}><div className="collection-art" style={{background:c.gradient}}><img src={c.cover} alt="" loading="lazy"/><i><Play size={16} fill="currentColor"/></i></div><strong>{c.title}</strong><span>{c.subtitle}</span></button>)}</div>
           </section>
           <section className="section"><div className="section-title"><div><small>СЕЙЧАС СЛУШАЮТ</small><h2>Популярное на Audius</h2></div><button className="link-button" onClick={() => {setPage("search");setResults(trending);setHeading("Популярное на Audius");}}>Смотреть всё <ArrowRight size={14}/></button></div>
