@@ -107,3 +107,8 @@
 .artist-pick-note{margin:10px 0 0;color:#77758a;font-size:10px;line-height:1.55}
 .track-album{color:#77758a!important;font-size:9px!important}
 .cover img{image-rendering:auto;object-fit:cover}
+
+/* Album covers get enough space to remain visually legible in track lists. */
+.track-row{min-height:70px}
+.cover-small{width:46px;height:46px;border-radius:8px}
+.track-info{gap:12px}
