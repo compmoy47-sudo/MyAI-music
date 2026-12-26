@@ -112,3 +112,26 @@
 .track-row{min-height:70px}
 .cover-small{width:46px;height:46px;border-radius:8px}
 .track-info{gap:12px}
+
+
+/* Avatar polish: remove the dark cut-out rim and let portraits fill their masks. */
+.artist-avatar,
+.artist-large-avatar {
+  border: 0;
+  box-shadow: 0 0 0 2px #a88cff38, 0 8px 24px #0004;
+  background: linear-gradient(145deg, #9b7bff, #302048);
+}
+.artist-avatar img,
+.artist-large-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.045);
+}
+.artist-large-avatar { isolation: isolate; }
+.artist-large-avatar img { border-radius: inherit; }
+.profile span {
+  border: 0;
+  box-shadow: 0 0 0 2px #a88cff45, 0 4px 14px #0003;
+}
