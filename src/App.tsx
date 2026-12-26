@@ -158,6 +158,7 @@ export default function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [artistDirectoryQuery, setArtistDirectoryQuery] = useState("");
   const [artistGroupFilter, setArtistGroupFilter] = useState("Все");
+  const [artistVisibleCount, setArtistVisibleCount] = useState(60);
 
   const visibleArtists = useMemo(() => {
     const source = artistGroupFilter === "Все" ? [...featuredArtists, ...russianArtists] : (russianArtistGroups[artistGroupFilter] || []);
@@ -165,6 +166,7 @@ export default function App() {
     const query = normalizeArtistName(artistDirectoryQuery);
     return query ? unique.filter((name) => normalizeArtistName(name).includes(query)) : unique;
   }, [artistDirectoryQuery, artistGroupFilter]);
+  const displayedArtists = visibleArtists.slice(0, artistVisibleCount);
 
   const selectedUserPlaylist = playlists.find((p) => p.id === selectedPlaylist) || null;
   const likedIds = useMemo(() => new Set(favorites.map((t) => t.id)), [favorites]);
@@ -613,13 +615,14 @@ export default function App() {
           <section className="section artist-picks">
             <div className="section-title"><div><small>БОЛЬШАЯ РУССКОЯЗЫЧНАЯ СЦЕНА</small><h2>Открой своего артиста</h2></div><span className="muted">{russianArtists.length}+ новых имён</span></div>
             <div className="artist-directory-tools">
-              <label className="artist-directory-search"><Search size={17}/><input value={artistDirectoryQuery} onChange={(event) => setArtistDirectoryQuery(event.target.value)} placeholder="Найти исполнителя в каталоге..." aria-label="Найти исполнителя"/></label>
+              <label className="artist-directory-search"><Search size={17}/><input value={artistDirectoryQuery} onChange={(event) => {setArtistDirectoryQuery(event.target.value);setArtistVisibleCount(60);}} placeholder="Найти исполнителя в каталоге..." aria-label="Найти исполнителя"/></label>
               <div className="artist-filter-chips" aria-label="Жанры исполнителей">
-                {["Все", ...Object.keys(russianArtistGroups)].map((group) => <button key={group} className={artistGroupFilter === group ? "artist-filter-chip active" : "artist-filter-chip"} onClick={() => setArtistGroupFilter(group)}>{group}</button>)}
+                {["Все", ...Object.keys(russianArtistGroups)].map((group) => <button key={group} className={artistGroupFilter === group ? "artist-filter-chip active" : "artist-filter-chip"} onClick={() => {setArtistGroupFilter(group);setArtistVisibleCount(60);}}>{group}</button>)}
               </div>
             </div>
             <div className="artist-directory-meta"><span>{visibleArtists.length} исполнителей в подборке</span><span>Нажми на имя — найдём его музыку</span></div>
-            <div className="artist-pick-list">{visibleArtists.map((name) => <button key={normalizeArtistName(name)} className="artist-pick" onClick={() => {setSearch(name); void findMusic(name, `Исполнитель: ${name}`);}}><span className="artist-pick-avatar">{name.slice(0,1)}</span><span>{name}</span><Search size={14}/></button>)}</div>
+            <div className="artist-pick-list">{displayedArtists.map((name) => <button key={normalizeArtistName(name)} className="artist-pick" onClick={() => {setSearch(name); void findMusic(name, `Исполнитель: ${name}`);}}><span className="artist-pick-avatar">{name.slice(0,1)}</span><span>{name}</span><Search size={14}/></button>)}</div>
+            {visibleArtists.length > artistVisibleCount && <div className="artist-load-more"><button className="button subtle" onClick={() => setArtistVisibleCount((count) => count + 60)}>Показать ещё 60 <span>({visibleArtists.length - artistVisibleCount} осталось)</span></button></div>}
             <p className="artist-pick-note">Это каталог поиска, а не выдуманная фонотека: при выборе исполнителя MyAI Music ищет реальные релизы, обложки и доступные варианты воспроизведения у подключённых источников.</p>
           </section>
           <section className="section"><div className="section-title"><div><small>ПОД ТВОЁ НАСТРОЕНИЕ</small><h2>Подборки для тебя</h2></div><span className="muted">14 подборок</span></div>
