@@ -68,7 +68,6 @@ export const russianArtistGroups: Record<string, string[]> = {
     "Рыночные отношения",
     "Кровосток",
     "Kunteynir",
-    "Ленинградский рэп",
     "M'Dee",
     "MiyaGi & Эндшпиль",
     "Крип-а-Крип",
@@ -93,8 +92,7 @@ export const russianArtistGroups: Record<string, string[]> = {
     "Sqwore",
     "MELON",
     "BATO",
-    "LIL MORTY",
-    "LIL PEEP RU tribute"
+    "LIL MORTY"
   ],
   "Поп и чарты": [
     "ANNA ASTI",
@@ -145,7 +143,6 @@ export const russianArtistGroups: Record<string, string[]> = {
     "Алсу",
     "Жасмин",
     "Виктория Дайнеко",
-    "Анастасия З问",
     "Александр Панайотов",
     "Даня Милохин",
     "Милана Хаметова",
@@ -362,7 +359,6 @@ export const russianArtistGroups: Record<string, string[]> = {
     "Сектор Газа",
     "Гражданская Оборона",
     "Егор Летов",
-    "Летова",
     "Вячеслав Бутусов",
     "Чичерина",
     "Юта",
@@ -401,7 +397,6 @@ export const russianArtistGroups: Record<string, string[]> = {
     "Вера Полозкова",
     "Наадя",
     "Алина Орлова",
-    "Ася Казанцева",
     "Валентин Стрыкало",
     "Михаил Елизаров",
     "Александр Башлачёв",
