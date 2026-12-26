@@ -4,7 +4,7 @@ MyAI Music is a cross-platform music discovery and player project. The project i
 
 ## Current release line
 
-**0.2.1 — Mainstream catalog search expansion**
+**0.2.2 — Multi-storefront catalog expansion**
 
 - Responsive Web/PWA client.
 - Tauri 2 Windows desktop installer (.exe, NSIS).
