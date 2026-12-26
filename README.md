@@ -88,5 +88,5 @@ Search discoveries can be shared across users through the optional Supabase cata
 - Search now also queries Apple's public iTunes catalog, so Russian releases and official preview clips can appear even before a user adds an Apple Music Developer Token.
 - Apple/iTunes artwork requests are upgraded to 1000×1000 where the provider offers that size; Audius prefers its 1000×1000 artwork variant.
 - Track rows can show the album/release title alongside the artist.
-- Featured quick searches include Серёга Пират, Няна MP3, Mzlff, Слава КПСС and Lida. Results still depend on the exact spelling and availability in the provider's country catalog.
+- Featured quick searches include Серёга Пират, nyan.mp3, Mzlff, Слава КПСС and Lida. Results still depend on the exact spelling and availability in the provider's country catalog.
 - Public iTunes previews are short samples, not full-track playback. Full playback remains controlled by the licensed provider and the user's account/subscription.
