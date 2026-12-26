@@ -163,3 +163,16 @@
 .sleep-active{color:#c4adff!important;background:#9b7bff20!important;position:relative}
 .sleep-active small{position:absolute;right:-5px;top:-5px;min-width:14px;height:14px;padding:0 3px;border-radius:10px;background:#a58aff;color:#171321;font-size:8px;font-weight:800;display:grid;place-items:center}
 @media(max-width:850px){.artist-hero-actions{margin-left:0;flex-wrap:wrap}}
+
+
+/* MyAI Music 0.3.2 — artist discovery polish */
+.artist-pick-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.artist-pick{width:100%;min-width:0;justify-content:flex-start;padding:8px 11px;background:linear-gradient(125deg,#1b1830,#12121d);border-color:#ffffff12}
+.artist-pick>span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:left}
+.artist-pick-avatar{flex:0 0 32px;border-radius:50%;font-size:12px}
+.artist-pick>svg{flex:0 0 auto;opacity:.65}
+.artist-pick:hover .artist-pick-avatar{box-shadow:0 0 0 3px #a58aff28}
+.artist-pick-note{max-width:760px}
+@media(max-width:1050px){.artist-pick-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.artist-pick-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.artist-pick{min-height:44px;padding:6px 8px;gap:7px}.artist-pick-avatar{width:29px;height:29px;flex-basis:29px}}
+@media(max-width:380px){.artist-pick-list{grid-template-columns:1fr}}
