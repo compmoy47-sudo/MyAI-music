@@ -186,8 +186,16 @@ export default function App() {
       const items = await getTrendingTracks(apiKey);
       setTrending(items);
       if (page === "home") setResults(items);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Не удалось подключиться к Audius.");
+    } catch (audiusError) {
+      // Keep the home page useful without requiring users to obtain an Audius API key.
+      try {
+        const publicCatalog = await searchItunesTracks("top hits", 50);
+        setTrending(publicCatalog);
+        if (page === "home") setResults(publicCatalog);
+        setError("");
+      } catch {
+        setError(audiusError instanceof Error ? audiusError.message : "Музыкальные источники временно недоступны.");
+      }
     } finally { setBusy(false); }
   }, [apiKey, page]);
 
@@ -564,7 +572,7 @@ export default function App() {
         <small className="nav-caption">ПОДБОРКИ</small>
         {collections.slice(0, 5).map((c) => <button key={c.id} className="playlist-nav" onClick={() => openCollection(c)}><span className="nav-emoji">{c.icon}</span><span>{c.title}</span></button>)}
       </div>
-      <div className="side-bottom"><button className="nav" onClick={() => go("settings")}><Settings size={18}/>Настройки</button><div className="source-status"><i className={apiKey ? "online" : ""}/> {apiKey ? "Audius подключён" : "Нужен API-ключ Audius"}</div></div>
+      <div className="side-bottom"><button className="nav" onClick={() => go("settings")}><Settings size={18}/>Настройки</button><div className="source-status"><i className={apiKey ? "online" : ""}/> {apiKey ? "Audius подключён" : "Публичный каталог доступен"}</div></div>
     </aside>
     {mobileOpen && <button className="backdrop" onClick={() => setMobileOpen(false)} aria-label="Закрыть меню"/>}
 
