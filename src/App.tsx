@@ -247,7 +247,7 @@ export default function App() {
     notify(nextMinutes ? "Таймер сна: " + nextMinutes + " мин." : "Таймер сна отключён");
   };
 
-  const enqueue = (track: MusicTrack) => { setQueue((old) => old.some((item) => item.id === track.id) ? old : [...old, track]); notify("Добавлено в очередь"); };
+  const enqueue = (track: MusicTrack) => { if (current?.id === track.id) { notify("Этот трек уже играет"); return; } setQueue((old) => old.some((item) => item.id === track.id) ? old : [...old, track]); notify("Добавлено в очередь"); };
   const removeFromQueue = (id: string) => setQueue((old) => old.filter((item) => item.id !== id));
   const moveQueueItem = (index: number, direction: -1 | 1) => setQueue((old) => { const target = index + direction; if (target < 0 || target >= old.length) return old; const copy = [...old]; [copy[index], copy[target]] = [copy[target], copy[index]]; return copy; });
 
