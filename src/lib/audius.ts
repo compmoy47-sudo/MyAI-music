@@ -38,7 +38,7 @@ function normalizeTrack(track: AudiusTrack): MusicTrack {
     title: track.title?.trim() || "Без названия",
     artist: track.user?.name || track.user?.handle || "Неизвестный исполнитель",
     duration: Number(track.duration || 0),
-    artwork: track.artwork?._480x480 || track.artwork?._1000x1000 || track.artwork?._150x150 || "",
+    artwork: track.artwork?._1000x1000 || track.artwork?._480x480 || track.artwork?._150x150 || "",
     genre: track.genre || "Разное",
     mood: track.mood || "",
     playCount: Number(track.playCount || 0),
