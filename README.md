@@ -90,3 +90,9 @@ Search discoveries can be shared across users through the optional Supabase cata
 - Track rows can show the album/release title alongside the artist.
 - Featured quick searches include Серёга Пират, nyan.mp3, Mzlff, Слава КПСС and Lida. Results still depend on the exact spelling and availability in the provider's country catalog.
 - Public iTunes previews are short samples, not full-track playback. Full playback remains controlled by the licensed provider and the user's account/subscription.
+
+
+## Player quality improvements
+- Space toggles playback; Left/Right arrows switch tracks when focus is not inside a form field or clickable control.
+- Browser and desktop media-session metadata and media-key actions are exposed for supported browsers and operating systems.
+- Artist portraits use a clean circular crop without the heavy dark edge.
