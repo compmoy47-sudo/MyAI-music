@@ -42,3 +42,15 @@ No provider should be treated as a universal catalog. The product must show the 
 ## Clean / family-friendly playlists
 
 A provider's explicit flag is useful but is not a full lyric-safety guarantee. The clean playlist should only claim verified status where reliable provider metadata, a licensed clean edit, an instrumental recording, or human review supports it. Otherwise present it as best-effort instrumental discovery.
+
+
+## Milestone 0.2.2 — Artist discovery and discography coverage
+- [ ] Artist Discovery: include artists with a verified Yandex Music audience above 500,000 monthly listeners; preserve report source and reporting period for every qualification.
+- [ ] Discography Engine: index albums, EPs, singles, collaborations, featured appearances, remixes, alternate versions and new releases.
+- [ ] Music Matching: match recordings by ISRC first, then normalized title, artist and version metadata; avoid duplicate recordings across providers.
+- [ ] Availability labels: distinguish full playback, provider-authorized preview, metadata-only result and unavailable recording.
+- [ ] Coverage targets: track qualifying artists, discography completeness, matched recordings, playable tracks and newly discovered releases.
+- [ ] Featured artist spelling: use the exact artist name `nyan.mp3` everywhere in search, discovery shortcuts, metadata display and catalog records.
+- [ ] Keep provider licensing and territory checks; never imply that metadata discovery grants full-track playback rights.
+
+Initial artist coverage priorities include Miyagi, Скриптонит and The Weeknd, while the verified-audience threshold remains the rule for inclusion in the qualifying-artist catalog.
