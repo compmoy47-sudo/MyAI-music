@@ -1,8 +1,8 @@
 import {
   Activity, ArrowRight, AudioLines, Check, ChevronDown, Disc3, Heart,
-  Home, Library, ListMusic, Menu, Music2, Pause, Play, Plus,
+  Home, Library, ListMusic, ListPlus, Menu, Music2, Pause, Play, Plus,
   Repeat2, Search, Settings, Shuffle, SkipBack, SkipForward, Sparkles,
-  Volume2, VolumeX, X, CircleAlert,
+  Volume2, VolumeX, X, CircleAlert, Trash2, ArrowUp, ArrowDown,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
@@ -11,7 +11,7 @@ import { getApiKey, getAppleStorefront, getAppleToken, getFavorites, getPlaylist
 import { publishDiscoveries, searchSharedCatalog } from "./lib/cloudCatalog";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
 
-type Page = "home" | "search" | "artist" | "library" | "favorites" | "settings";
+type Page = "home" | "search" | "artist" | "library" | "favorites" | "queue" | "settings";
 
 const collections: CuratedPlaylist[] = [
   { id: "clean", title: "Без мата", subtitle: "Инструментал и чистое звучание", query: "instrumental clean no vocals", kind: "clean", gradient: "linear-gradient(135deg,#455e82,#18243a)", icon: "☁", cover: "/covers/clean.svg" },
@@ -39,9 +39,9 @@ function Cover({ track, small = false }: { track: MusicTrack; small?: boolean })
   </div>;
 }
 
-function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd }: {
+function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd, onQueue }: {
   track: MusicTrack; index: number; active: boolean; playing: boolean; liked: boolean;
-  onPlay: (track: MusicTrack) => void; onLike: (track: MusicTrack) => void; onAdd: (track: MusicTrack) => void;
+  onPlay: (track: MusicTrack) => void; onLike: (track: MusicTrack) => void; onAdd: (track: MusicTrack) => void; onQueue: (track: MusicTrack) => void;
 }) {
   return <div className={`track-row ${active ? "track-active" : ""}`}>
     <button className="track-index" onClick={() => onPlay(track)} aria-label="Воспроизвести">
@@ -56,7 +56,7 @@ function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd 
     <span className="track-time">{time(track.duration)}</span>
     <div className="track-buttons">
       <button className={liked ? "tiny-icon liked" : "tiny-icon"} onClick={() => onLike(track)} aria-label="Избранное"><Heart size={16} fill={liked ? "currentColor" : "none"}/></button>
-      <button className="tiny-icon" onClick={() => onAdd(track)} aria-label="Добавить в плейлист"><Plus size={16}/></button>{track.source === "AppleMusic" && track.appleMusicUrl && <a className="tiny-icon external-track-link" href={track.appleMusicUrl} target="_blank" rel="noreferrer" aria-label="Открыть в Apple Music" title="Открыть в Apple Music">↗</a>}
+      <button className="tiny-icon" onClick={() => onQueue(track)} aria-label="Добавить в очередь" title="В очередь"><ListPlus size={16}/></button><button className="tiny-icon" onClick={() => onAdd(track)} aria-label="Добавить в плейлист" title="В плейлист"><Plus size={16}/></button>{track.source === "AppleMusic" && track.appleMusicUrl && <a className="tiny-icon external-track-link" href={track.appleMusicUrl} target="_blank" rel="noreferrer" aria-label="Открыть в Apple Music" title="Открыть в Apple Music">↗</a>}
     </div>
   </div>;
 }
@@ -80,6 +80,8 @@ export default function App() {
   const [artistHasMore, setArtistHasMore] = useState(false);
   const [artistLoading, setArtistLoading] = useState(false);
   const [favorites, setFavorites] = useState<MusicTrack[]>(getFavorites);
+  const [queue, setQueue] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-queue") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
+  const [history, setHistory] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-history") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
   const [playlists, setPlaylists] = useState<UserPlaylist[]>(getPlaylists);
   const [search, setSearch] = useState("");
   const [heading, setHeading] = useState("Результаты поиска");
@@ -106,6 +108,8 @@ export default function App() {
   }, []);
 
   useEffect(() => { saveFavorites(favorites); }, [favorites]);
+  useEffect(() => { try { localStorage.setItem("myai-queue", JSON.stringify(queue)); } catch { /* Storage may be unavailable. */ } }, [queue]);
+  useEffect(() => { try { localStorage.setItem("myai-history", JSON.stringify(history.slice(0,100))); } catch { /* Storage may be unavailable. */ } }, [history]);
   useEffect(() => { savePlaylists(playlists); }, [playlists]);
 
   const loadTrending = useCallback(async () => {
@@ -167,6 +171,7 @@ export default function App() {
       return;
     }
 
+    if (current && current.id !== track.id) setHistory((old) => [current, ...old.filter((item) => item.id !== current.id)].slice(0,100));
     setPosition(0);
     setDuration(track.duration || 0);
     setCurrent(track);
@@ -219,6 +224,10 @@ export default function App() {
     notify(`Добавлено в «${old[0].name}»`);
     return old.map((p, i) => i === 0 ? { ...p, tracks: [track, ...p.tracks] } : p);
   });
+
+  const enqueue = (track: MusicTrack) => { setQueue((old) => old.some((item) => item.id === track.id) ? old : [...old, track]); notify("Добавлено в очередь"); };
+  const removeFromQueue = (id: string) => setQueue((old) => old.filter((item) => item.id !== id));
+  const moveQueueItem = (index: number, direction: -1 | 1) => setQueue((old) => { const target = index + direction; if (target < 0 || target >= old.length) return old; const copy = [...old]; [copy[index], copy[target]] = [copy[target], copy[index]]; return copy; });
 
   const findMusic = useCallback(async (query: string, title?: string, kind?: CuratedPlaylist["kind"]) => {
     if (!query.trim()) return;
@@ -326,12 +335,13 @@ export default function App() {
   };
 
   const next = useCallback(() => {
+    if (queue.length) { const upNext = queue[0]; setQueue((old) => old.slice(1)); play(upNext); return; }
     const list = results.length ? results : trending;
     if (!list.length) return;
     const index = list.findIndex((t) => t.id === current?.id);
     const target = list[shuffle ? Math.floor(Math.random() * list.length) : (index + 1) % list.length];
     play(target);
-  }, [results, trending, current, shuffle, play]);
+  }, [queue, results, trending, current, shuffle, play]);
 
   const previous = () => {
     if (current?.source !== "AppleMusic" && audio.current && position > 3) { audio.current.currentTime = 0; return; }
@@ -438,7 +448,7 @@ export default function App() {
   const title = page === "home" ? "Открой для себя музыку" : page === "search" ? heading :
     page === "artist" ? (selectedArtist?.name || "Исполнитель") :
     page === "library" ? (selectedUserPlaylist?.name || "Моя музыка") :
-    page === "favorites" ? "Избранное" : "Настройки";
+    page === "favorites" ? "Избранное" : page === "queue" ? "Очередь воспроизведения" : "Настройки";
 
   const go = (target: Page) => {
     setPage(target); setMobileOpen(false); setActiveCollection(null);
@@ -448,7 +458,7 @@ export default function App() {
 
   const trackTable = (items: MusicTrack[]) => <div className="track-table">
     <div className="track-head"><span>#</span><span>Название</span><span>Жанр</span><span>Прослушивания</span><span>Время</span><span/></div>
-    {items.map((track, i) => <TrackRow key={track.id} track={track} index={i} active={current?.id === track.id} playing={playing} liked={likedIds.has(track.id)} onPlay={play} onLike={like} onAdd={add}/>)}
+    {items.map((track, i) => <TrackRow key={track.id} track={track} index={i} active={current?.id === track.id} playing={playing} liked={likedIds.has(track.id)} onPlay={play} onLike={like} onAdd={add} onQueue={enqueue}/>)}
     {!items.length && !busy && <div className="empty"><Disc3 size={34}/><b>Здесь пока пусто</b><span>Попробуй поискать музыку или добавь треки в этот раздел.</span></div>}
   </div>;
 
@@ -461,6 +471,7 @@ export default function App() {
         <button className={page === "search" ? "nav active" : "nav"} onClick={() => go("search")}><Search size={18}/>Поиск</button>
         <button className={page === "library" ? "nav active" : "nav"} onClick={() => go("library")}><Library size={18}/>Моя музыка</button>
         <button className={page === "favorites" ? "nav active" : "nav"} onClick={() => go("favorites")}><Heart size={18}/>Избранное</button>
+        <button className={page === "queue" ? "nav active" : "nav"} onClick={() => go("queue")}><ListMusic size={18}/>Очередь <span className="queue-count">{queue.length}</span></button>
         <div className="side-separator"/>
         <div className="side-title"><small className="nav-caption">ТВОИ ПЛЕЙЛИСТЫ</small><button onClick={createPlaylist} aria-label="Создать плейлист"><Plus size={16}/></button></div>
         {playlists.map((p) => <button key={p.id} className={selectedPlaylist === p.id ? "playlist-nav selected" : "playlist-nav"} onClick={() => {setSelectedPlaylist(p.id);setPage("library");setMobileOpen(false);}}><ListMusic size={15}/><span>{p.name}</span></button>)}
@@ -542,6 +553,12 @@ export default function App() {
           <div className="library-banner"><div className="heart-block"><Heart size={32} fill="currentColor"/></div><div><small>ТВОИ СОХРАНЕНИЯ</small><h2>Избранное</h2><p>{favorites.length} сохранённых треков</p></div></div>
           {trackTable(favorites)}
         </>}
+        {page === "queue" && <>
+          <div className="library-banner queue-banner"><div className="heart-block"><ListMusic size={32}/></div><div><small>СЛЕДУЮЩИЕ ТРЕКИ</small><h2>Очередь воспроизведения</h2><p>{queue.length} треков · очередь сохраняется на этом устройстве</p></div><button className="button subtle" disabled={!queue.length} onClick={() => setQueue([])}><Trash2 size={15}/>Очистить</button></div>
+          {queue.length > 0 ? <div className="queue-list">{queue.map((track,index) => <div className="queue-item" key={track.source + ":" + track.id}><span className="queue-position">{index+1}</span><button className="queue-track" onClick={() => { removeFromQueue(track.id); play(track); }}><Cover track={track} small/><span><b>{track.title}</b><small>{track.artist}</small></span></button><div className="queue-actions"><button className="tiny-icon" title="Вверх" aria-label="Переместить вверх" disabled={index===0} onClick={() => moveQueueItem(index,-1)}><ArrowUp size={15}/></button><button className="tiny-icon" title="Вниз" aria-label="Переместить вниз" disabled={index===queue.length-1} onClick={() => moveQueueItem(index,1)}><ArrowDown size={15}/></button><button className="tiny-icon" title="Удалить" aria-label="Удалить из очереди" onClick={() => removeFromQueue(track.id)}><X size={15}/></button></div></div>)}</div> : <div className="empty"><ListMusic size={34}/><b>Очередь пока пуста</b><span>Добавляй треки кнопкой очереди в списке музыки.</span></div>}
+          <div className="section-title history-title"><div><small>НЕДАВНО СЛУШАЛ</small><h2>История</h2></div><span className="muted">{history.length} треков</span><button className="link-button" onClick={() => setHistory([])} disabled={!history.length}>Очистить историю</button></div>
+          {trackTable(history.slice(0,20))}
+        </>}
 
         {page === "library" && <>
           <div className="library-head"><div><small>ТВОЯ КОЛЛЕКЦИЯ</small><h2>Плейлисты</h2></div><button className="button primary" onClick={createPlaylist}><Plus size={15}/>Новый плейлист</button></div>
@@ -586,7 +603,7 @@ export default function App() {
       <div className="player-center"><div className="player-buttons"><button className={shuffle?"control selected":"control"} onClick={()=>setShuffle(!shuffle)} aria-label="Перемешать"><Shuffle size={16}/></button><button className="control" onClick={previous} aria-label="Предыдущий"><SkipBack size={18} fill="currentColor"/></button><button className="main-play" onClick={()=>current?play(current):trending[0]&&play(trending[0])} aria-label="Играть" title="Пробел — пауза/воспроизведение">{playing?<Pause size={17} fill="currentColor"/>:<Play size={17} fill="currentColor"/>}</button><button className="control" onClick={next} aria-label="Следующий"><SkipForward size={18} fill="currentColor"/></button><button className={repeat?"control selected":"control"} onClick={()=>setRepeat(!repeat)} aria-label="Повтор"><Repeat2 size={16}/></button></div>
         <div className="timeline"><span>{time(position)}</span><input type="range" min="0" max={duration||100} value={Math.min(position,duration||100)} onChange={(e)=>{const v=Number(e.target.value);if(audio.current)audio.current.currentTime=v;setPosition(v);}} aria-label="Позиция"/><span>{time(duration)}</span></div>
       </div>
-      <div className="player-volume">{volume===0?<VolumeX size={17}/>:<Volume2 size={17}/>}<input type="range" min="0" max="1" step=".01" value={volume} onChange={(e)=>setVolume(Number(e.target.value))} aria-label="Громкость"/></div>
+      <div className="player-volume">{volume===0?<VolumeX size={17}/>:<Volume2 size={17}/>}<input type="range" min="0" max="1" step=".01" value={volume} onChange={(e)=>setVolume(Number(e.target.value))} aria-label="Громкость"/><button className="tiny-icon queue-open" onClick={() => go("queue")} title={"Очередь: " + queue.length} aria-label="Открыть очередь"><ListMusic size={17}/><small>{queue.length}</small></button></div>
     </footer>
     <audio ref={audio} onTimeUpdate={(e)=>setPosition(e.currentTarget.currentTime)} onLoadedMetadata={(e)=>setDuration(e.currentTarget.duration||0)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{if(repeat&&audio.current){audio.current.currentTime=0;void audio.current.play();}else next();}}/>
     {toast && <div className="toast"><Check size={15}/>{toast}</div>}
