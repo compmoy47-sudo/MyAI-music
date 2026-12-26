@@ -341,6 +341,58 @@ export default function App() {
     play(list[index <= 0 ? list.length - 1 : index - 1]);
   };
 
+
+  // Desktop and browser media keys, plus simple keyboard controls.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const editing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+        || Boolean(target?.isContentEditable) || Boolean(target?.closest("button,a,[role='button']"));
+      if (editing || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.code === "Space") {
+        event.preventDefault();
+        if (current) play(current);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        next();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        previous();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [current, play, next, previous]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator) || !current) return;
+    const session = navigator.mediaSession;
+    if ("MediaMetadata" in window) {
+      session.metadata = new MediaMetadata({
+        title: current.title,
+        artist: current.artist,
+        album: current.albumName || "MyAI Music",
+        artwork: current.artwork ? [
+          { src: current.artwork, sizes: "512x512", type: "image/jpeg" },
+        ] : [],
+      });
+    }
+    const actions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+      ["play", () => { if (!playing) play(current); }],
+      ["pause", () => { if (playing) play(current); }],
+      ["nexttrack", () => next()],
+      ["previoustrack", () => previous()],
+    ];
+    for (const [action, handler] of actions) {
+      try { session.setActionHandler(action, handler); } catch { /* Unsupported action on this browser. */ }
+    }
+    return () => {
+      for (const [action] of actions) {
+        try { session.setActionHandler(action, null); } catch { /* Ignore unsupported actions. */ }
+      }
+    };
+  }, [current, playing, play, next, previous]);
+
   const submitSearch = (event: FormEvent) => { event.preventDefault(); void findMusic(search); };
   const saveAppleSettings = () => {
     const storefront = appleStorefrontDraft.trim().toLowerCase();
@@ -531,7 +583,7 @@ export default function App() {
     </nav>
     <footer className="player">
       <div className="now-playing">{current ? <Cover track={current}/> : <div className="player-empty"><Music2 size={21}/></div>}<div><b>{current?.title || "Выбери свой трек"}</b><span>{current?.artist || "Музыка начнётся здесь"}</span></div>{current && <button className={likedIds.has(current.id)?"tiny-icon liked":"tiny-icon"} onClick={()=>like(current)}><Heart size={16} fill={likedIds.has(current.id)?"currentColor":"none"}/></button>}</div>
-      <div className="player-center"><div className="player-buttons"><button className={shuffle?"control selected":"control"} onClick={()=>setShuffle(!shuffle)} aria-label="Перемешать"><Shuffle size={16}/></button><button className="control" onClick={previous} aria-label="Предыдущий"><SkipBack size={18} fill="currentColor"/></button><button className="main-play" onClick={()=>current?play(current):trending[0]&&play(trending[0])} aria-label="Играть">{playing?<Pause size={17} fill="currentColor"/>:<Play size={17} fill="currentColor"/>}</button><button className="control" onClick={next} aria-label="Следующий"><SkipForward size={18} fill="currentColor"/></button><button className={repeat?"control selected":"control"} onClick={()=>setRepeat(!repeat)} aria-label="Повтор"><Repeat2 size={16}/></button></div>
+      <div className="player-center"><div className="player-buttons"><button className={shuffle?"control selected":"control"} onClick={()=>setShuffle(!shuffle)} aria-label="Перемешать"><Shuffle size={16}/></button><button className="control" onClick={previous} aria-label="Предыдущий"><SkipBack size={18} fill="currentColor"/></button><button className="main-play" onClick={()=>current?play(current):trending[0]&&play(trending[0])} aria-label="Играть" title="Пробел — пауза/воспроизведение">{playing?<Pause size={17} fill="currentColor"/>:<Play size={17} fill="currentColor"/>}</button><button className="control" onClick={next} aria-label="Следующий"><SkipForward size={18} fill="currentColor"/></button><button className={repeat?"control selected":"control"} onClick={()=>setRepeat(!repeat)} aria-label="Повтор"><Repeat2 size={16}/></button></div>
         <div className="timeline"><span>{time(position)}</span><input type="range" min="0" max={duration||100} value={Math.min(position,duration||100)} onChange={(e)=>{const v=Number(e.target.value);if(audio.current)audio.current.currentTime=v;setPosition(v);}} aria-label="Позиция"/><span>{time(duration)}</span></div>
       </div>
       <div className="player-volume">{volume===0?<VolumeX size={17}/>:<Volume2 size={17}/>}<input type="range" min="0" max="1" step=".01" value={volume} onChange={(e)=>setVolume(Number(e.target.value))} aria-label="Громкость"/></div>
