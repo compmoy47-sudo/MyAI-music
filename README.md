@@ -4,7 +4,7 @@ MyAI Music is a cross-platform music discovery and player project. The project i
 
 ## Current release line
 
-**0.3.0 — Personal library and player upgrade**
+**0.3.1 — One-click web access and Windows setup**
 
 - Responsive Web/PWA client.
 - Tauri 2 Windows desktop installer (.exe, NSIS).
@@ -28,6 +28,10 @@ Music metadata and audio playback are separate:
 
 A track is marked playable only when the selected provider permits playback in the app. A metadata result must never be shown as if it were a working audio stream.
 
+## Open the web version
+
+The production web client is published automatically from `main` through GitHub Pages. Users open the site in a browser; they do not need Node.js, npm, a source archive, or API keys. The project owner only needs to enable GitHub Pages with the GitHub Actions source once in repository Settings if Pages is not already enabled.
+
 ## Development
 
 Requirements: Node.js 22+ and npm. For Windows desktop builds, install Rust stable and the Visual Studio C++ Build Tools (the GitHub Windows runner already has the required build environment).
@@ -40,6 +44,9 @@ npm run dev
 Open http://localhost:5173.
 
 ### Build a Windows installer
+
+The NSIS setup bundles the Microsoft Edge WebView2 offline installer. This makes setup larger, but avoids asking users to find and install WebView2 separately or requiring the setup to download the runtime during installation.
+
 
 ~~~bash
 npm install
