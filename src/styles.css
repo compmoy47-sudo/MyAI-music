@@ -97,3 +97,13 @@
 .track-text .track-provider{font-size:7px;letter-spacing:1.15px;color:#a38de4;font-weight:700}
 .external-track-link{font-size:14px;text-decoration:none;color:#a995ed;line-height:1}
 .storefront-label{margin-top:13px}
+
+/* Artist discovery, richer album metadata and clean cover rendering */
+.artist-pick-list{display:flex;flex-wrap:wrap;gap:10px}
+.artist-pick{display:flex;align-items:center;gap:9px;min-height:48px;padding:7px 13px 7px 8px;border:1px solid #ffffff12;border-radius:12px;background:linear-gradient(120deg,#171522,#11111b);color:#e9e6f4;font-size:11px;font-weight:700;transition:.18s}
+.artist-pick:hover{border-color:#a58aff77;background:#211b33;transform:translateY(-2px)}
+.artist-pick>svg{color:#9e8ad7;margin-left:4px}
+.artist-pick-avatar{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:linear-gradient(140deg,#a58aff,#6040b4);font:800 14px Manrope,sans-serif;color:white}
+.artist-pick-note{margin:10px 0 0;color:#77758a;font-size:10px;line-height:1.55}
+.track-album{color:#77758a!important;font-size:9px!important}
+.cover img{image-rendering:auto;object-fit:cover}
