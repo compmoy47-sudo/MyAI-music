@@ -82,3 +82,11 @@ The application source is licensed under the MIT License. This license does not 
 ## Shared MyAI Cloud Catalog
 
 Search discoveries can be shared across users through the optional Supabase catalog. The app publishes track metadata and provider references only; it does not upload or redistribute audio. Favorites, history and private playlists remain local. To activate the shared catalog, apply [the migration](supabase/migrations/202612220001_cloud_catalog.sql) in Supabase and configure `VITE_SUPABASE_URL` plus `VITE_SUPABASE_ANON_KEY`. See [Cloud Catalog setup](docs/CLOUD_CATALOG_SETUP.md). Without these settings, the app continues to use provider search normally.
+
+
+## Russian artist discovery and album artwork
+- Search now also queries Apple's public iTunes catalog, so Russian releases and official preview clips can appear even before a user adds an Apple Music Developer Token.
+- Apple/iTunes artwork requests are upgraded to 1000×1000 where the provider offers that size; Audius prefers its 1000×1000 artwork variant.
+- Track rows can show the album/release title alongside the artist.
+- Featured quick searches include Серёга Пират, Няна MP3, Mzlff, Слава КПСС and Lida. Results still depend on the exact spelling and availability in the provider's country catalog.
+- Public iTunes previews are short samples, not full-track playback. Full playback remains controlled by the licensed provider and the user's account/subscription.
