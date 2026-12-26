@@ -4,11 +4,12 @@ MyAI Music is a cross-platform music discovery and player project. The project i
 
 ## Current release line
 
-**0.2.0 — Desktop packaging and catalog expansion foundation**
+**0.2.2 — Multi-storefront catalog expansion**
 
 - Responsive Web/PWA client.
 - Tauri 2 Windows desktop installer (.exe, NSIS).
 - Audius search, trending discovery and public-track streaming.
+- Automatic Apple iTunes catalog search with artwork and rightsholder-provided short previews (no developer token required).
 - Thematic playlist artwork and starter playlists.
 - Local favorites and user-created playlists.
 - MusicBrainz-based discography indexing tool for authorized artist lists.
@@ -21,6 +22,7 @@ MyAI Music aims to index the available discography of artists whose verified Yan
 A qualifying-artist list must therefore come from an authorized data feed, partner report or user-provided export with documented provenance. The catalog worker accepts a CSV with the columns in data/qualifying-artists.example.csv. It will not scrape or mirror Yandex Music.
 
 Music metadata and audio playback are separate:
+- Apple iTunes Search adds mainstream catalog discovery without credentials; it may provide short previews, not full-track playback. Full versions must open through the linked store or a separately authorized streaming provider.
 - Audius provides playable tracks through its API when the track is available.
 - MusicBrainz provides discography metadata, not audio streams; its public Web Service is rate-limited to one request per second and free use is for non-commercial purposes. Contact MetaBrainz before commercial use.
 - Apple Music offers a broad licensed catalog and user-authorized playback through MusicKit. It requires developer credentials and an Apple Music subscription for full playback; no credentials are embedded in this repository.

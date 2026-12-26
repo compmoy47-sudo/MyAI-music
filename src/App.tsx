@@ -7,6 +7,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
 import { getAppleMusicInstance, getAppleMusicPlaybackState, searchAppleTracks, startAppleMusicTrack, toggleAppleMusicPlayback } from "./lib/appleMusic";
+import { searchITunesTracksAcrossStorefronts } from "./lib/itunesCatalog";
 import { getApiKey, getAppleStorefront, getAppleToken, getFavorites, getPlaylists, saveApiKey, saveAppleStorefront, saveAppleToken, saveFavorites, savePlaylists } from "./lib/storage";
 import { publishDiscoveries, searchSharedCatalog } from "./lib/cloudCatalog";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
@@ -47,14 +48,14 @@ function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd 
     </button>
     <button className="track-info" onClick={() => onPlay(track)}>
       <Cover track={track} small/>
-      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small><small className="track-provider">{track.source === "AppleMusic" ? "APPLE MUSIC" : "AUDIUS"}</small></span>
+      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small><small className="track-provider">{track.source === "AppleMusic" ? "APPLE MUSIC" : track.source === "iTunes" ? "APPLE CATALOG" : "AUDIUS"}</small></span>
     </button>
     <span className="track-genre">{track.genre}</span>
     <span className="track-count">{track.playCount ? shortNumber(track.playCount) : "—"}</span>
     <span className="track-time">{time(track.duration)}</span>
     <div className="track-buttons">
       <button className={liked ? "tiny-icon liked" : "tiny-icon"} onClick={() => onLike(track)} aria-label="Избранное"><Heart size={16} fill={liked ? "currentColor" : "none"}/></button>
-      <button className="tiny-icon" onClick={() => onAdd(track)} aria-label="Добавить в плейлист"><Plus size={16}/></button>{track.source === "AppleMusic" && track.appleMusicUrl && <a className="tiny-icon external-track-link" href={track.appleMusicUrl} target="_blank" rel="noreferrer" aria-label="Открыть в Apple Music" title="Открыть в Apple Music">↗</a>}
+      <button className="tiny-icon" onClick={() => onAdd(track)} aria-label="Добавить в плейлист"><Plus size={16}/></button>{((track.source === "AppleMusic" && track.appleMusicUrl) || (track.source === "iTunes" && track.itunesUrl)) && <a className="tiny-icon external-track-link" href={track.source === "AppleMusic" ? track.appleMusicUrl : track.itunesUrl} target="_blank" rel="noreferrer" aria-label="Открыть в Apple Music" title="Открыть в Apple Music">↗</a>}
     </div>
   </div>;
 }
@@ -120,7 +121,7 @@ export default function App() {
   useEffect(() => { void loadTrending(); }, [loadTrending]);
 
   useEffect(() => {
-    if (!current || !audio.current || current.source === "AppleMusic") return;
+    if (!current || !audio.current || current.source !== "Audius") return;
     const player = audio.current;
     player.src = getStreamUrl(current.id, apiKey);
     player.load();
@@ -154,7 +155,9 @@ export default function App() {
 
   const play = useCallback((track: MusicTrack) => {
     if (current?.id === track.id) {
-      if (track.source === "AppleMusic" && appleMusicActive) {
+      if (track.source === "iTunes" && !track.previewUrl) {
+        notify("У этого трека нет preview. Открой его в Apple Music по ссылке справа.");
+      } else if (track.source === "AppleMusic" && appleMusicActive) {
         void toggleAppleMusicPlayback(appleToken, appleStorefront)
           .then(() => setPlaying((old) => !old))
           .catch(() => notify("Apple Music не смог изменить состояние воспроизведения."));
@@ -196,6 +199,26 @@ export default function App() {
       return;
     }
 
+    if (track.source === "iTunes") {
+      setAppleMusicActive(false);
+      if (current?.source === "AppleMusic" && appleMusicActive) {
+        void getAppleMusicInstance(appleToken, appleStorefront).then((music) => music.pause()).catch(() => undefined);
+      }
+      if (audio.current) audio.current.pause();
+      if (audio.current && track.previewUrl) {
+        audio.current.src = track.previewUrl;
+        audio.current.load();
+        void audio.current.play().then(() => setPlaying(true)).catch(() => {
+          setPlaying(false);
+          notify("Не удалось запустить preview этого трека.");
+        });
+      } else {
+        setPlaying(false);
+        notify("У этого трека нет доступного preview. Открой его в Apple Music.");
+      }
+      return;
+    }
+
     setAppleMusicActive(false);
     if (current?.source === "AppleMusic" && appleMusicActive) {
       void getAppleMusicInstance(appleToken, appleStorefront).then((music) => music.pause()).catch(() => undefined);
@@ -233,7 +256,12 @@ export default function App() {
       const applePromise = appleToken
         ? searchAppleTracks(query, appleToken, appleStorefront, 25).catch(() => [] as MusicTrack[])
         : Promise.resolve([] as MusicTrack[]);
-      const [trackOutcome, artistOutcome, appleOutcome] = await Promise.allSettled([trackPromise, artistPromise, applePromise]);
+      // Public Apple iTunes Search adds mainstream catalog matches without requiring a developer token.
+      // It supplies metadata and short previews, not full-track streaming rights.
+      const itunesPromise = kind === "popular"
+        ? Promise.resolve([] as MusicTrack[])
+        : searchITunesTracksAcrossStorefronts(query, [appleStorefront, "ru", "us"], 50).catch(() => [] as MusicTrack[]);
+      const [trackOutcome, artistOutcome, appleOutcome, itunesOutcome] = await Promise.allSettled([trackPromise, artistPromise, applePromise, itunesPromise]);
       let items: MusicTrack[] = [];
       if (trackOutcome.status === "fulfilled") items = trackOutcome.value;
       else setError(trackOutcome.reason instanceof Error ? trackOutcome.reason.message : "Не удалось выполнить поиск треков.");
@@ -244,11 +272,15 @@ export default function App() {
         const seen = new Set(items.map((item) => `${item.title.toLowerCase()}|${item.artist.toLowerCase()}`));
         items = [...items, ...appleItems.filter((item) => !seen.has(`${item.title.toLowerCase()}|${item.artist.toLowerCase()}`))];
       }
+      if (itunesOutcome.status === "fulfilled") {
+        const seen = new Set(items.map((item) => `${item.title.toLowerCase()}|${item.artist.toLowerCase()}`));
+        items = [...items, ...itunesOutcome.value.filter((item) => !seen.has(`${item.title.toLowerCase()}|${item.artist.toLowerCase()}`))];
+      }
       if (kind === "clean") items = items.filter((t) => t.isInstrumental && !t.isExplicit);
       // Share provider metadata so other MyAI Music users can reuse this discovery.
       // A cloud outage must never break ordinary provider search.
       try {
-        await publishDiscoveries(items);
+        await publishDiscoveries(items.filter((track) => track.source !== "iTunes"));
         const shared = await searchSharedCatalog(query, 40);
         const seenShared = new Set(items.map((item) => `${item.source}:${item.id}`));
         const additions = shared.filter((item) => !seenShared.has(`${item.source}:${item.id}`));
@@ -496,9 +528,12 @@ export default function App() {
             <div className="settings-buttons"><button className="button primary" onClick={saveAppleSettings}><Check size={15}/>Сохранить</button><button className="button subtle" disabled={busy || !appleTokenDraft.trim()} onClick={() => void testAppleSettings()}><Activity size={15}/>Проверить поиск</button><a href="https://developer.apple.com/documentation/applemusicapi/generating_developer_tokens" target="_blank" rel="noreferrer">Как получить токен <ArrowRight size={14}/></a></div>
             <div className="security">Токен хранится локально на этом устройстве. Никогда не загружай сюда файл закрытого ключа .p8 или его содержимое — нужен только подписанный Developer Token.</div>
           </div>
+          <div className="settings-card"><div className="provider-head"><div className="provider-logo licensed">i</div><div><b>Apple iTunes Search</b><span>Каталог популярных песен · без ключа</span></div><label className="badge ok">Активен</label></div>
+            <p>Поиск по каталогу Apple работает автоматически и не требует Developer Token. Для найденных песен доступны метаданные, обложки и короткие preview-фрагменты (если их предоставил правообладатель). Полная версия открывается на музыкальной площадке; это не полный стриминг.</p>
+          </div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo jamendo">J</div><div><b>Jamendo</b><span>Независимая музыка</span></div><label className="badge later">Позже</label></div><p>Добавим после регистрации API Client ID и проверки условий использования. Для коммерческого использования требуется отдельное согласование лицензии.</p></div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo licensed">♫</div><div><b>Лицензированные каталоги</b><span>Лейблы и дистрибьюторы</span></div><label className="badge later">Планируется</label></div><p>Подключение крупных каталогов возможно через официальные договоры с правообладателями.</p></div>
-          <div className="settings-foot">Версия 0.2.0 · Избранное и плейлисты пока хранятся на этом устройстве. Каталоги Audius и Apple Music можно искать вместе.</div>
+          <div className="settings-foot">Версия 0.2.1 · Поиск объединяет Audius, Apple Music (при подключении) и Apple iTunes Search. Избранное и плейлисты пока хранятся на этом устройстве.</div>
         </section>}
       </div></div>
     </main>
