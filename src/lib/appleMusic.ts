@@ -141,7 +141,7 @@ export async function getAppleMusicInstance(
   if (configuredToken !== developerToken || configuredStorefront !== storefront) {
     await window.MusicKit.configure({
       developerToken,
-      app: { name: "MyAI Music", build: "0.2.0" },
+      app: { name: "MyAI Music", build: "0.3.0" },
       storefrontId: storefront,
     });
     configuredToken = developerToken;
