@@ -7,6 +7,8 @@ create table if not exists public.catalog_tracks (
   fingerprint text not null unique,
   title text not null,
   artist text not null,
+  album_name text,
+  preview_url text,
   duration integer not null default 0 check (duration >= 0),
   artwork_url text,
   genre text,
@@ -59,9 +61,9 @@ begin
         coalesce(item->>'source','') || '|' || (item->>'provider_track_id'), 'sha256'),'hex');
     end if;
     insert into public.catalog_tracks
-      (fingerprint,title,artist,duration,artwork_url,genre,source,provider_track_id,provider_url,explicit,instrumental)
+      (fingerprint,title,artist,album_name,preview_url,duration,artwork_url,genre,source,provider_track_id,provider_url,explicit,instrumental)
     values
-      (fp,clean_title,clean_artist,greatest(0,coalesce((item->>'duration')::integer,0)),
+      (fp,clean_title,clean_artist,nullif(left(item->>'album_name',300),''),nullif(left(item->>'preview_url',2000),''),greatest(0,coalesce((item->>'duration')::integer,0)),
        nullif(left(item->>'artwork_url',2000),''),nullif(left(item->>'genre',120),''),
        item->>'source',left(item->>'provider_track_id',300),nullif(left(item->>'provider_url',2000),''),
        coalesce((item->>'explicit')::boolean,false),coalesce((item->>'instrumental')::boolean,false))
@@ -69,7 +71,9 @@ begin
       last_seen_at = now(),
       discovery_count = public.catalog_tracks.discovery_count + 1,
       artwork_url = coalesce(excluded.artwork_url, public.catalog_tracks.artwork_url),
-      provider_url = coalesce(excluded.provider_url, public.catalog_tracks.provider_url);
+      provider_url = coalesce(excluded.provider_url, public.catalog_tracks.provider_url),
+      album_name = coalesce(excluded.album_name, public.catalog_tracks.album_name),
+      preview_url = coalesce(excluded.preview_url, public.catalog_tracks.preview_url);
     changed := changed + 1;
   end loop;
   return changed;
