@@ -157,3 +157,9 @@
 .history-title{margin-top:32px}
 @media(max-width:850px){.queue-banner{flex-wrap:wrap}.queue-banner>.button{margin-left:0}.queue-item{padding:8px}.queue-actions{gap:0}}
 @media(max-width:560px){.queue-actions .tiny-icon{width:27px;height:30px}.queue-position{width:16px}.queue-track{gap:8px}.queue-track .cover-small{width:39px;height:39px}}
+
+.artist-hero-actions{display:flex;align-items:center;gap:9px;margin-left:auto}
+.artist-hero-actions .artist-play-all{margin-left:0}
+.sleep-active{color:#c4adff!important;background:#9b7bff20!important;position:relative}
+.sleep-active small{position:absolute;right:-5px;top:-5px;min-width:14px;height:14px;padding:0 3px;border-radius:10px;background:#a58aff;color:#171321;font-size:8px;font-weight:800;display:grid;place-items:center}
+@media(max-width:850px){.artist-hero-actions{margin-left:0;flex-wrap:wrap}}
