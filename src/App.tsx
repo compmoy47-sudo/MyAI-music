@@ -202,8 +202,8 @@ export default function App() {
       if (current?.source === "AppleMusic" && appleMusicActive) {
         void getAppleMusicInstance(appleToken, appleStorefront).then((music) => music.pause()).catch(() => undefined);
       }
+      if (audio.current) audio.current.pause();
       if (audio.current && track.previewUrl) {
-        audio.current.pause();
         audio.current.src = track.previewUrl;
         audio.current.load();
         void audio.current.play().then(() => setPlaying(true)).catch(() => {
