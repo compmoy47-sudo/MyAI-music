@@ -278,7 +278,7 @@ export default function App() {
       // Share provider metadata so other MyAI Music users can reuse this discovery.
       // A cloud outage must never break ordinary provider search.
       try {
-        await publishDiscoveries(items);
+        await publishDiscoveries(items.filter((track) => track.source !== "iTunes"));
         const shared = await searchSharedCatalog(query, 40);
         const seenShared = new Set(items.map((item) => `${item.source}:${item.id}`));
         const additions = shared.filter((item) => !seenShared.has(`${item.source}:${item.id}`));
