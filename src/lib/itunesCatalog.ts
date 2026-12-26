@@ -68,3 +68,40 @@ export async function searchITunesTracks(
       previewUrl: item.previewUrl || "",
     } satisfies MusicTrack));
 }
+
+function trackKey(track: MusicTrack): string {
+  const clean = (value: string) => value.normalize("NFKC").toLowerCase()
+    .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+  return `${clean(track.title)}|${clean(track.artist)}`;
+}
+
+/**
+ * Searches multiple country storefronts so regional catalog gaps do not hide
+ * mainstream recordings. Metadata is merged; each result keeps its original
+ * Apple store link and any rightsholder-provided preview.
+ */
+export async function searchITunesTracksAcrossStorefronts(
+  query: string,
+  storefronts: string[] = ["de", "ru", "us"],
+  limit = 50,
+): Promise<MusicTrack[]> {
+  const countries = [...new Set(storefronts
+    .map((value) => value.toLowerCase())
+    .filter((value) => /^[a-z]{2}$/.test(value)))];
+  const selected = countries.length ? countries : ["ru", "us"];
+  const outcomes = await Promise.allSettled(
+    selected.map((country) => searchITunesTracks(query, country, limit)),
+  );
+  const merged = new Map<string, MusicTrack>();
+  for (const outcome of outcomes) {
+    if (outcome.status !== "fulfilled") continue;
+    for (const track of outcome.value) {
+      const key = trackKey(track);
+      const previous = merged.get(key);
+      // Prefer a result with an actual preview; otherwise preserve the first
+      // regional store listing so its outbound URL remains usable.
+      if (!previous || (!previous.previewUrl && track.previewUrl)) merged.set(key, track);
+    }
+  }
+  return [...merged.values()];
+}
