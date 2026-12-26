@@ -20,6 +20,8 @@ jobs:
   web-build:
     name: Web production build
     runs-on: ubuntu-latest
+    outputs:
+      pages_ready: ${{ steps.configure-pages.outcome == 'success' }}
     env:
       VITE_BASE_PATH: /MyAI-music/
     steps:
@@ -44,20 +46,22 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 30
+      # GitHub Pages must be enabled once in repository Settings. Do not fail
+      # the actual web/desktop builds when the repository has not enabled it.
       - name: Configure GitHub Pages
+        id: configure-pages
         if: github.event_name != 'pull_request'
+        continue-on-error: true
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - name: Upload Pages artifact
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.configure-pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist/
 
   deploy-web:
     name: Publish web version
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.web-build.outputs.pages_ready == 'true'
     needs: web-build
     runs-on: ubuntu-latest
     environment:
