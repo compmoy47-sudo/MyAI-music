@@ -1,5 +1,10 @@
-const CACHE_NAME = "myai-music-shell-v1";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "myai-music-shell-v2";
+const BASE_URL = new URL("./", self.location.href);
+const APP_SHELL = [
+  BASE_URL.href,
+  new URL("manifest.webmanifest", BASE_URL).href,
+  new URL("icon.svg", BASE_URL).href,
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
@@ -9,7 +14,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+      Promise.all(keys.filter((key) => key.startsWith("myai-music-shell-") && key !== CACHE_NAME).map((key) => caches.delete(key))),
     ),
   );
   self.clients.claim();
