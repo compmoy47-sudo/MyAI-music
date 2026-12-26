@@ -23,6 +23,11 @@ const collections: CuratedPlaylist[] = [
   { id: "rap", title: "Рэп и хип-хоп", subtitle: "Новые имена и знакомый звук", query: "hip hop rap", kind: "genre", gradient: "linear-gradient(135deg,#a84f64,#321c31)", icon: "♫", cover: "/covers/rap.svg" },
   { id: "electro", title: "Электроника", subtitle: "House, techno и EDM", query: "electronic house techno", kind: "genre", gradient: "linear-gradient(135deg,#348eaa,#172e4b)", icon: "⌬", cover: "/covers/electronic.svg" },
   { id: "soundtracks", title: "Саундтреки", subtitle: "Музыка с атмосферой кино", query: "cinematic soundtrack ambient", kind: "genre", gradient: "linear-gradient(135deg,#5b668b,#182039)", icon: "✧", cover: "/covers/soundtracks.svg" },
+  { id: "russian-rap", title: "Русский рэп", subtitle: "Новая школа и андеграунд", query: "русский рэп russian rap", kind: "genre", gradient: "linear-gradient(135deg,#9b455b,#27182f)", icon: "♬", cover: "/covers/rap.svg" },
+  { id: "russian-rock", title: "Русский рок", subtitle: "От классики до новой сцены", query: "русский рок russian rock", kind: "genre", gradient: "linear-gradient(135deg,#78624d,#241d20)", icon: "⚡", cover: "/covers/soundtracks.svg" },
+  { id: "indie", title: "Инди и альтернатива", subtitle: "Независимая сцена и новые голоса", query: "indie alternative indie pop", kind: "genre", gradient: "linear-gradient(135deg,#477c79,#182c32)", icon: "✳", cover: "/covers/chill.svg" },
+  { id: "hyperpop", title: "Hyperpop", subtitle: "Глитч, скорость и цифровой поп", query: "hyperpop digicore", kind: "genre", gradient: "linear-gradient(135deg,#8b4ea5,#25173d)", icon: "✦", cover: "/covers/electronic.svg" },
+  { id: "rnb", title: "R&B и соул", subtitle: "Мягкий грув и вокал", query: "rnb soul contemporary", kind: "genre", gradient: "linear-gradient(135deg,#986b4e,#30202a)", icon: "☼", cover: "/covers/night-drive.svg" },
 ];
 
 const time = (seconds: number) => {
