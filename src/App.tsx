@@ -7,7 +7,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
 import { getAppleMusicInstance, getAppleMusicPlaybackState, searchAppleTracks, startAppleMusicTrack, toggleAppleMusicPlayback } from "./lib/appleMusic";
-import { searchITunesTracks } from "./lib/itunesCatalog";
+import { searchITunesTracksAcrossStorefronts } from "./lib/itunesCatalog";
 import { getApiKey, getAppleStorefront, getAppleToken, getFavorites, getPlaylists, saveApiKey, saveAppleStorefront, saveAppleToken, saveFavorites, savePlaylists } from "./lib/storage";
 import { publishDiscoveries, searchSharedCatalog } from "./lib/cloudCatalog";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
@@ -48,7 +48,7 @@ function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd 
     </button>
     <button className="track-info" onClick={() => onPlay(track)}>
       <Cover track={track} small/>
-      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small><small className="track-provider">{track.source === "AppleMusic" ? "APPLE MUSIC" : track.source === "iTunes" ? "APPLE · PREVIEW" : "AUDIUS"}</small></span>
+      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small><small className="track-provider">{track.source === "AppleMusic" ? "APPLE MUSIC" : track.source === "iTunes" ? "APPLE CATALOG" : "AUDIUS"}</small></span>
     </button>
     <span className="track-genre">{track.genre}</span>
     <span className="track-count">{track.playCount ? shortNumber(track.playCount) : "—"}</span>
@@ -260,7 +260,7 @@ export default function App() {
       // It supplies metadata and short previews, not full-track streaming rights.
       const itunesPromise = kind === "popular"
         ? Promise.resolve([] as MusicTrack[])
-        : searchITunesTracks(query, appleStorefront, 25).catch(() => [] as MusicTrack[]);
+        : searchITunesTracksAcrossStorefronts(query, [appleStorefront, "ru", "us"], 50).catch(() => [] as MusicTrack[]);
       const [trackOutcome, artistOutcome, appleOutcome, itunesOutcome] = await Promise.allSettled([trackPromise, artistPromise, applePromise, itunesPromise]);
       let items: MusicTrack[] = [];
       if (trackOutcome.status === "fulfilled") items = trackOutcome.value;
