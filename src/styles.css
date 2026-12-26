@@ -135,3 +135,25 @@
   border: 0;
   box-shadow: 0 0 0 2px #a88cff45, 0 4px 14px #0003;
 }
+
+
+/* Playback queue and listening history */
+.queue-count{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:20px;display:grid;place-items:center;background:#9b7bff22;color:#c5b2ff;font-size:10px;font-weight:800}
+.queue-banner{align-items:center}
+.queue-banner>.button{margin-left:auto;white-space:nowrap}
+.queue-list{display:grid;gap:7px;margin:18px 0 34px}
+.queue-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #ffffff0d;border-radius:13px;background:linear-gradient(110deg,#171522,#11111b);transition:border-color .18s,background .18s}
+.queue-item:hover{border-color:#a58aff55;background:#1b1828}
+.queue-position{width:22px;text-align:center;color:#77758a;font-size:11px;font-variant-numeric:tabular-nums}
+.queue-track{min-width:0;flex:1;display:flex;align-items:center;gap:12px;text-align:left;border:0;background:transparent;color:inherit;cursor:pointer}
+.queue-track>span:last-child{min-width:0;display:grid;gap:4px}
+.queue-track b,.queue-track small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.queue-track b{font-size:12px}
+.queue-track small{font-size:10px;color:#8b899e}
+.queue-actions{display:flex;align-items:center;gap:3px}
+.queue-actions button:disabled{opacity:.25;cursor:not-allowed}
+.queue-open{position:relative;margin-left:8px}
+.queue-open small{position:absolute;right:-5px;top:-5px;min-width:14px;height:14px;padding:0 3px;border-radius:10px;background:#a58aff;color:#171321;font-size:8px;font-weight:800;display:grid;place-items:center}
+.history-title{margin-top:32px}
+@media(max-width:850px){.queue-banner{flex-wrap:wrap}.queue-banner>.button{margin-left:0}.queue-item{padding:8px}.queue-actions{gap:0}}
+@media(max-width:560px){.queue-actions .tiny-icon{width:27px;height:30px}.queue-position{width:16px}.queue-track{gap:8px}.queue-track .cover-small{width:39px;height:39px}}
