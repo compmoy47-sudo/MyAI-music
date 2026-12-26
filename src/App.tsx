@@ -10,6 +10,7 @@ import { getAppleMusicInstance, getAppleMusicPlaybackState, searchAppleTracks, s
 import { getApiKey, getAppleStorefront, getAppleToken, getFavorites, getPlaylists, saveApiKey, saveAppleStorefront, saveAppleToken, saveFavorites, savePlaylists } from "./lib/storage";
 import { publishDiscoveries, searchSharedCatalog } from "./lib/cloudCatalog";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
+import { russianArtistGroups, russianArtists } from "./data/russianArtists";
 
 type Page = "home" | "search" | "artist" | "library" | "favorites" | "queue" | "settings";
 
@@ -155,6 +156,15 @@ export default function App() {
   const [activeCollection, setActiveCollection] = useState<CuratedPlaylist | null>(null);
   const [selectedPlaylist, setSelectedPlaylist] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [artistDirectoryQuery, setArtistDirectoryQuery] = useState("");
+  const [artistGroupFilter, setArtistGroupFilter] = useState("Все");
+
+  const visibleArtists = useMemo(() => {
+    const source = artistGroupFilter === "Все" ? [...featuredArtists, ...russianArtists] : (russianArtistGroups[artistGroupFilter] || []);
+    const unique = [...new Map(source.map((name) => [normalizeArtistName(name), name])).values()];
+    const query = normalizeArtistName(artistDirectoryQuery);
+    return query ? unique.filter((name) => normalizeArtistName(name).includes(query)) : unique;
+  }, [artistDirectoryQuery, artistGroupFilter]);
 
   const selectedUserPlaylist = playlists.find((p) => p.id === selectedPlaylist) || null;
   const likedIds = useMemo(() => new Set(favorites.map((t) => t.id)), [favorites]);
@@ -600,9 +610,17 @@ export default function App() {
             <div className="hero-foot"><span>◉ Найди свой ритм</span><span>01 / DISCOVER</span></div>
           </section>
           {followedArtists.length > 0 && <section className="section followed-artists"><div className="section-title"><div><small>ТВОЯ МЕДИАТЕКА</small><h2>Любимые исполнители</h2></div><span className="muted">{followedArtists.length} подписок</span></div><div className="artist-grid">{followedArtists.map((artist) => <button className="artist-card" key={artist.id} onClick={() => void openArtist(artist)}><span className="artist-avatar">{artist.avatar ? <img src={artist.avatar} alt="" loading="lazy"/> : <AudioLines size={22}/>}</span><b>{artist.name}</b><small>@{artist.handle || "Audius"}</small><em>Открыть профиль</em></button>)}</div></section>}
-          <section className="section artist-picks"><div className="section-title"><div><small>РУССКОЯЗЫЧНАЯ СЦЕНА</small><h2>Исполнители, которых ты знаешь</h2></div><span className="muted">48 артистов · поиск по имени</span></div>
-            <div className="artist-pick-list">{featuredArtists.map((name) => <button key={name} className="artist-pick" onClick={() => {setSearch(name); void findMusic(name, `Исполнитель: ${name}`);}}><span className="artist-pick-avatar">{name.slice(0,1)}</span><span>{name}</span><Search size={14}/></button>)}</div>
-            <p className="artist-pick-note">Ищем официальные релизы и доступные превью в каталоге Apple, а также совпадения в Audius. Полная версия зависит от площадки и подписки.</p>
+          <section className="section artist-picks">
+            <div className="section-title"><div><small>БОЛЬШАЯ РУССКОЯЗЫЧНАЯ СЦЕНА</small><h2>Открой своего артиста</h2></div><span className="muted">{russianArtists.length}+ новых имён</span></div>
+            <div className="artist-directory-tools">
+              <label className="artist-directory-search"><Search size={17}/><input value={artistDirectoryQuery} onChange={(event) => setArtistDirectoryQuery(event.target.value)} placeholder="Найти исполнителя в каталоге..." aria-label="Найти исполнителя"/></label>
+              <div className="artist-filter-chips" aria-label="Жанры исполнителей">
+                {["Все", ...Object.keys(russianArtistGroups)].map((group) => <button key={group} className={artistGroupFilter === group ? "artist-filter-chip active" : "artist-filter-chip"} onClick={() => setArtistGroupFilter(group)}>{group}</button>)}
+              </div>
+            </div>
+            <div className="artist-directory-meta"><span>{visibleArtists.length} исполнителей в подборке</span><span>Нажми на имя — найдём его музыку</span></div>
+            <div className="artist-pick-list">{visibleArtists.map((name) => <button key={normalizeArtistName(name)} className="artist-pick" onClick={() => {setSearch(name); void findMusic(name, `Исполнитель: ${name}`);}}><span className="artist-pick-avatar">{name.slice(0,1)}</span><span>{name}</span><Search size={14}/></button>)}</div>
+            <p className="artist-pick-note">Это каталог поиска, а не выдуманная фонотека: при выборе исполнителя MyAI Music ищет реальные релизы, обложки и доступные варианты воспроизведения у подключённых источников.</p>
           </section>
           <section className="section"><div className="section-title"><div><small>ПОД ТВОЁ НАСТРОЕНИЕ</small><h2>Подборки для тебя</h2></div><span className="muted">14 подборок</span></div>
             <div className="collection-grid">{collections.map((c) => <button className="collection-card" key={c.id} onClick={() => openCollection(c)}><div className="collection-art" style={{background:c.gradient}}><img src={c.cover} alt="" loading="lazy"/><i><Play size={16} fill="currentColor"/></i></div><strong>{c.title}</strong><span>{c.subtitle}</span></button>)}</div>
