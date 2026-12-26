@@ -55,7 +55,7 @@ let configuredStorefront = "";
 
 function artworkUrl(template?: string): string {
   if (!template) return "";
-  return template.replace("{w}", "640").replace("{h}", "640").replace("{f}", "jpg");
+  return template.replace("{w}", "1000").replace("{h}", "1000").replace("{f}", "jpg");
 }
 
 export async function searchAppleTracks(
@@ -93,6 +93,7 @@ export async function searchAppleTracks(
       id: `apple:${song.id}`,
       title: attributes.name || "Без названия",
       artist: attributes.artistName || "Неизвестный исполнитель",
+      albumName: attributes.albumName || "",
       duration: Math.max(0, Number(attributes.durationInMillis || 0) / 1000),
       artwork: artworkUrl(attributes.artwork?.url),
       genre: attributes.genreNames?.[0] || "Разное",
@@ -183,4 +184,52 @@ export async function getAppleMusicPlaybackState(
   } catch {
     return null;
   }
+}
+
+
+interface ITunesSong {
+  trackId?: number;
+  trackName?: string;
+  artistName?: string;
+  collectionName?: string;
+  trackTimeMillis?: number;
+  artworkUrl100?: string;
+  previewUrl?: string;
+  trackViewUrl?: string;
+  primaryGenreName?: string;
+  trackExplicitness?: string;
+}
+interface ITunesSearchResponse { results?: ITunesSong[]; }
+
+/** Public Apple catalog search without a developer token; playback uses official previews. */
+export async function searchItunesTracks(query: string, limit = 50): Promise<MusicTrack[]> {
+  if (!query.trim()) return [];
+  const params = new URLSearchParams({
+    term: query, entity: "song", media: "music", country: "ru",
+    limit: String(Math.min(Math.max(limit, 1), 200)),
+  });
+  const response = await fetch("https://itunes.apple.com/search?" + params.toString(), {
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error("Apple public catalog returned " + response.status);
+  const payload = await response.json() as ITunesSearchResponse;
+  return (payload.results || []).filter((song) => song.trackId && song.trackName && song.artistName).map((song) => ({
+    id: "apple:" + song.trackId,
+    title: song.trackName || "Без названия",
+    artist: song.artistName || "Неизвестный исполнитель",
+    albumName: song.collectionName || "",
+    duration: Math.max(0, Number(song.trackTimeMillis || 0) / 1000),
+    artwork: (song.artworkUrl100 || "").replace(/\\d+x\\d+bb\\./, "1000x1000bb."),
+    genre: song.primaryGenreName || "Разное",
+    mood: "",
+    playCount: 0,
+    permalink: song.trackViewUrl || "",
+    tags: song.primaryGenreName ? [song.primaryGenreName] : [],
+    isExplicit: song.trackExplicitness === "explicit",
+    isInstrumental: false,
+    source: "AppleMusic",
+    appleMusicId: String(song.trackId),
+    appleMusicUrl: song.trackViewUrl || "",
+    previewUrl: song.previewUrl || "",
+  }));
 }
