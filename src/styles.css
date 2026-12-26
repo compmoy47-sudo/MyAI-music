@@ -223,3 +223,7 @@ body{background:radial-gradient(ellipse at 12% 8%,#40216b35 0,transparent 34%),r
 .toast{backdrop-filter:blur(18px);box-shadow:0 12px 40px #0008,0 0 28px #9b7bff20}
 @media(max-width:650px){.artist-directory-meta{font-size:9px}.artist-directory-search{height:44px}.artist-pick{min-height:45px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.artist-load-more{display:flex;justify-content:center;padding:18px 0 4px}
+.artist-load-more .button{min-width:190px;justify-content:center;gap:8px}
+.artist-load-more .button span{font-size:9px;color:#9690ad}
