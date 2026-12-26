@@ -30,7 +30,7 @@ const time = (seconds: number) => {
   return `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, "0")}`;
 };
 const shortNumber = (n: number) => new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 }).format(n);
-const featuredArtists = ["Серёга Пират", "Няна MP3", "Mzlff", "Слава КПСС", "Lida"];
+const featuredArtists = ["Серёга Пират", "nyan.mp3", "Mzlff", "Слава КПСС", "Lida"];
 const normalizeArtistName = (value: string) => value.toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 function Cover({ track, small = false }: { track: MusicTrack; small?: boolean }) {
