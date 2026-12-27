@@ -119,9 +119,8 @@ async function searchConfiguredProvider(provider: "jamendo" | "youtube" | "sound
   if (!base) throw new Error("Music API proxy is not configured");
   const params = new URLSearchParams({ provider, q: query });
   const response = await fetch(`${base}/search?${params}`, { signal: timeout() });
-  if (!response.ok) throw new Error(`${provider} proxy ${response.status}`);
   const data = await response.json() as { items?: ProxyTrack[]; error?: string };
-  if (data.error) throw new Error(data.error);
+  if (!response.ok || data.error) throw new Error(data.error || `${provider} proxy ${response.status}`);
   return data.items || [];
 }
 async function searchJamendo(query: string): Promise<MusicTrack[]> {
