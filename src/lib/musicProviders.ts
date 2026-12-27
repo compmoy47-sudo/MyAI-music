@@ -115,8 +115,16 @@ async function searchCcMixter(query: string): Promise<MusicTrack[]> {
 
 interface ProxyTrack { id: string; title: string; artist: string; sourceUrl?: string; artwork?: string; duration?: number; streamUrl?: string; embedUrl?: string; license?: string; }
 async function searchConfiguredProvider(provider: "jamendo" | "youtube" | "soundcloud", query: string): Promise<ProxyTrack[]> {
-  const base = env.VITE_MUSIC_API_PROXY_URL?.replace(/\/$/, "");
-  if (!base) throw new Error("Music API proxy is not configured");
+  const configuredBase = env.VITE_MUSIC_API_PROXY_URL?.trim();
+  if (!configuredBase) throw new Error("Music API proxy is not configured");
+  let base: string;
+  try {
+    const parsed = new URL(configuredBase);
+    if (parsed.protocol !== "https:" && parsed.hostname !== "localhost") throw new Error("Music API proxy must use HTTPS");
+    base = parsed.toString().replace(/\/$/, "");
+  } catch {
+    throw new Error("Music API proxy URL is invalid");
+  }
   const params = new URLSearchParams({ provider, q: query });
   const response = await fetch(`${base}/search?${params}`, { signal: timeout() });
   const data = await response.json() as { items?: ProxyTrack[]; error?: string };
@@ -150,7 +158,8 @@ const providerSearchers: [CatalogProvider, (query: string) => Promise<MusicTrack
 function uniqueTracks(tracks: MusicTrack[]): MusicTrack[] {
   const unique = new Map<string, MusicTrack>();
   for (const track of tracks) {
-    const key = `${track.title.toLocaleLowerCase().replace(/[^a-z0-9а-яё]+/gi, "")}|${track.artist.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "")}`;
+    const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, "");
+    const key = `${normalize(track.title)}|${normalize(track.artist)}`;
     if (!unique.has(key)) unique.set(key, track);
   }
   return [...unique.values()];
