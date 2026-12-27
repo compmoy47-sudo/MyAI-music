@@ -9,9 +9,7 @@ export interface CatalogSearchResult {
 }
 
 const env = import.meta.env as ImportMetaEnv & {
-  VITE_JAMENDO_CLIENT_ID?: string;
-  VITE_YOUTUBE_API_KEY?: string;
-  VITE_SOUNDCLOUD_ACCESS_TOKEN?: string;
+  VITE_MUSIC_API_PROXY_URL?: string;
 };
 const timeout = () => AbortSignal.timeout(14000);
 const safeUrl = (value: unknown) => typeof value === "string" && /^https:\/\//i.test(value) ? value : "";
@@ -115,86 +113,28 @@ async function searchCcMixter(query: string): Promise<MusicTrack[]> {
   });
 }
 
-interface JamendoTrack { id: string; name: string; artist_name: string; duration: number; image?: string; audio?: string; shareurl?: string; license_ccurl?: string; }
+interface ProxyTrack { id: string; title: string; artist: string; sourceUrl?: string; artwork?: string; duration?: number; streamUrl?: string; embedUrl?: string; license?: string; }
+async function searchConfiguredProvider(provider: "jamendo" | "youtube" | "soundcloud", query: string): Promise<ProxyTrack[]> {
+  const base = env.VITE_MUSIC_API_PROXY_URL?.replace(/\/$/, "");
+  if (!base) throw new Error("Music API proxy is not configured");
+  const params = new URLSearchParams({ provider, q: query });
+  const response = await fetch(`${base}/search?${params}`, { signal: timeout() });
+  if (!response.ok) throw new Error(`${provider} proxy ${response.status}`);
+  const data = await response.json() as { items?: ProxyTrack[]; error?: string };
+  if (data.error) throw new Error(data.error);
+  return data.items || [];
+}
 async function searchJamendo(query: string): Promise<MusicTrack[]> {
-  const clientId = env.VITE_JAMENDO_CLIENT_ID;
-  if (!clientId) throw new Error("Jamendo app client_id is not configured");
-  const params = new URLSearchParams({ client_id: clientId, format: "json", limit: "20", search: query, audioformat: "mp32", include: "licenses" });
-  const response = await fetch(`https://api.jamendo.com/v3.0/tracks/?${params}`, { signal: timeout() });
-  if (!response.ok) throw new Error(`Jamendo ${response.status}`);
-  const json = await response.json() as { results?: JamendoTrack[] };
-  return (json.results || []).flatMap(item => {
-    const audio = safeUrl(item.audio);
-    if (!audio) return [];
-    return [makeTrack({ id: item.id, title: item.name, artist: item.artist_name, source: "Jamendo", streamUrl: audio, sourceUrl: item.shareurl, artwork: item.image, duration: item.duration, license: item.license_ccurl || "Creative Commons" })];
-  });
+  const tracks = await searchConfiguredProvider("jamendo", query);
+  return tracks.flatMap(item => item.streamUrl ? [makeTrack({ ...item, source: "Jamendo" })] : []);
 }
-
-interface YouTubeItem { id?: { videoId?: string }; snippet?: { title?: string; channelTitle?: string; thumbnails?: { medium?: { url?: string } } }; }
 async function searchYouTube(query: string): Promise<MusicTrack[]> {
-  const key = env.VITE_YOUTUBE_API_KEY;
-  if (!key) throw new Error("YouTube Data API key is not configured");
-  const params = new URLSearchParams({ part: "snippet", type: "video", videoEmbeddable: "true", maxResults: "15", q: query, key });
-  const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`, { signal: timeout() });
-  if (!response.ok) throw new Error(`YouTube API ${response.status}`);
-  const json = await response.json() as { items?: YouTubeItem[] };
-  return (json.items || []).flatMap(item => {
-    const id = item.id?.videoId;
-    if (!id) return [];
-    return [makeTrack({ id, title: item.snippet?.title || "YouTube video", artist: item.snippet?.channelTitle || "YouTube", source: "YouTube", embedUrl: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`, sourceUrl: `https://www.youtube.com/watch?v=${id}`, artwork: item.snippet?.thumbnails?.medium?.url })];
-  });
+  const tracks = await searchConfiguredProvider("youtube", query);
+  return tracks.flatMap(item => item.embedUrl ? [makeTrack({ ...item, source: "YouTube" })] : []);
 }
-
-interface SoundCloudTrack { id: number; title: string; duration: number; permalink_url: string; artwork_url?: string; user?: { username?: string }; }
 async function searchSoundCloud(query: string): Promise<MusicTrack[]> {
-  const token = env.VITE_SOUNDCLOUD_ACCESS_TOKEN;
-  if (!token) throw new Error("SoundCloud API access token is not configured");
-  const params = new URLSearchParams({ q: query, limit: "15", access: "playable" });
-  const response = await fetch(`https://api.soundcloud.com/tracks?${params}`, { headers: { Authorization: `OAuth ${token}` }, signal: timeout() });
-  if (!response.ok) throw new Error(`SoundCloud API ${response.status}`);
-  const json = await response.json() as SoundCloudTrack[];
-  return (Array.isArray(json) ? json : []).flatMap(item => item.permalink_url ? [makeTrack({
-    id: String(item.id), title: item.title, artist: item.user?.username || "SoundCloud artist", source: "SoundCloud",
-    embedUrl: `https://w.soundcloud.com/player/?url=${encodeURIComponent(item.permalink_url)}&auto_play=true&show_artwork=true&visual=true`,
-    sourceUrl: item.permalink_url, artwork: item.artwork_url, duration: item.duration / 1000,
-  })] : []);
-}
-
-const providerSearchers: [CatalogProvider, (query: string) => Promise<MusicTrack[]>][] = [
-  ["Audius", (q) => searchAudiusTracks(q, "")],
-  ["Jamendo", searchJamendo],
-  ["Openverse", searchOpenverse],
-  ["Internet Archive", searchInternetArchive],
-  ["Wikimedia Commons", searchWikimedia],
-  ["ccMixter", searchCcMixter],
-  ["YouTube", searchYouTube],
-  ["SoundCloud", searchSoundCloud],
-];
-
-function uniqueTracks(tracks: MusicTrack[]): MusicTrack[] {
-  const unique = new Map<string, MusicTrack>();
-  for (const track of tracks) {
-    const key = `${track.title.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")}|${track.artist.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")}`;
-    if (!unique.has(key)) unique.set(key, track);
-  }
-  return [...unique.values()];
-}
-
-export async function searchRecommendedArtistsByProvider(artists: string[], audiusKey: string): Promise<CatalogSearchResult> {
-  const assignments = providerSearchers.map(([name], index) => ({ name, artists: artists.slice(index * 2, index * 2 + 2) }));
-  const settled = await Promise.all(providerSearchers.map(async ([name, searcher], index) => {
-    const assigned = assignments[index].artists;
-    if (!assigned.length) return [] as MusicTrack[];
-    const queries = await Promise.allSettled(assigned.map(artist => name === "Audius" ? searchAudiusTracks(artist, audiusKey, 15) : searcher(artist)));
-    const tracks = queries.flatMap(result => result.status === "fulfilled" ? result.value : []);
-    if (!tracks.length) {
-      const failure = queries.find((result): result is PromiseRejectedResult => result.status === "rejected");
-      if (failure) throw failure.reason;
-    }
-    return tracks;
-  }));
-  const providers = settled.map((result, index) => status(providerSearchers[index][0], result));
-  return { tracks: uniqueTracks(settled.flatMap(result => result.status === "fulfilled" ? result.value : [])), providers, assignments };
+  const tracks = await searchConfiguredProvider("soundcloud", query);
+  return tracks.flatMap(item => item.embedUrl ? [makeTrack({ ...item, source: "SoundCloud" })] : []);
 }
 
 function status(name: CatalogProvider, result: PromiseSettledResult<MusicTrack[]>): CatalogSearchResult["providers"][number] {
