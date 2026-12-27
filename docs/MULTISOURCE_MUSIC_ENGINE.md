@@ -61,3 +61,36 @@ Find more playable music without showing duplicate recordings. A provider adapte
 - Jamendo API terms: https://devportal.jamendo.com/api_terms_of_use
 - MusicBrainz API: https://musicbrainz.org/doc/MusicBrainz_API
 - Internet Archive item search: https://doc-tools.readthedocs.io/en/ia-test-gsod/item-search-apis.html
+
+
+## Unified catalog search
+
+The app searches these sources in parallel and merges matching results:
+
+- Audius — public track search and stream URLs.
+- Openverse — openly licensed audio, with attribution/license metadata.
+- Internet Archive — audio items are included only when the item exposes a Creative Commons or public-domain license.
+- Wikimedia Commons — audio files with CC0, CC BY, CC BY-SA or public-domain metadata.
+- ccMixter — community music and remixes (verify the individual track's license before reuse).
+- Jamendo, YouTube and SoundCloud — queried through the server-side worker in `workers/music-api`.
+
+### Private provider credentials (app owner only)
+
+End users do not enter API keys. The app owner deploys the Cloudflare Worker and stores provider credentials as Worker secrets:
+
+```sh
+cd workers/music-api
+npx wrangler deploy
+npx wrangler secret put YOUTUBE_API_KEY
+npx wrangler secret put SOUNDCLOUD_CLIENT_ID
+npx wrangler secret put SOUNDCLOUD_CLIENT_SECRET
+npx wrangler secret put JAMENDO_CLIENT_ID
+```
+
+Set the repository Actions variable `VITE_MUSIC_API_PROXY_URL` to the deployed Worker URL (for example `https://myai-music-api.<account>.workers.dev`). The CI workflow injects this public endpoint into both the web and Windows builds. The actual API credentials remain on the Worker and are never bundled into the app.
+
+Without the Worker URL, the six public/open sources still work; Jamendo, YouTube and SoundCloud are shown as requiring project configuration. A public YouTube API key is not embedded in the client. No unofficial scraping, audio extraction, or DRM/ad bypass is used.
+
+### Recommendation distribution
+
+The recommendation search assigns two recommended artists to each catalog in provider order, then combines and deduplicates the returned tracks. A normal search query, by contrast, is sent to every configured catalog.
