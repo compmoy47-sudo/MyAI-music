@@ -89,7 +89,7 @@ npx wrangler secret put JAMENDO_CLIENT_ID
 
 Set the repository Actions variable `VITE_MUSIC_API_PROXY_URL` to the deployed Worker URL (for example `https://myai-music-api.<account>.workers.dev`). The CI workflow injects this public endpoint into both the web and Windows builds. The actual API credentials remain on the Worker and are never bundled into the app.
 
-Without the Worker URL, the six public/open sources still work; Jamendo, YouTube and SoundCloud are shown as requiring project configuration. A public YouTube API key is not embedded in the client. No unofficial scraping, audio extraction, or DRM/ad bypass is used.
+Without the Worker URL, the five public/open sources still work; Jamendo, YouTube and SoundCloud are shown as requiring project configuration. A public YouTube API key is not embedded in the client. No unofficial scraping, audio extraction, or DRM/ad bypass is used.
 
 ### Recommendation distribution
 
