@@ -39,8 +39,9 @@ function remove(key: string): void {
   }
 }
 
-export const getFavorites = () => read<MusicTrack[]>(FAVORITES, []).filter((track) => Boolean(track?.source) && track.source !== "AppleMusic");
-export const getPlaylists = () => read<UserPlaylist[]>(PLAYLISTS, []).map((playlist) => ({ ...playlist, tracks: (playlist.tracks || []).filter((track) => Boolean(track?.source) && track.source !== "AppleMusic") }));
+const isSupportedTrack = (track: MusicTrack) => ["Audius", "Jamendo", "Openverse", "Internet Archive", "Wikimedia Commons", "ccMixter", "YouTube", "SoundCloud"].includes(String(track?.source));
+export const getFavorites = () => read<MusicTrack[]>(FAVORITES, []).filter(isSupportedTrack);
+export const getPlaylists = () => read<UserPlaylist[]>(PLAYLISTS, []).map((playlist) => ({ ...playlist, tracks: (playlist.tracks || []).filter(isSupportedTrack) }));
 export const getApiKey = () => readString(API_KEY);
 export const saveFavorites = (items: MusicTrack[]) => write(FAVORITES, JSON.stringify(items));
 export const savePlaylists = (items: UserPlaylist[]) => write(PLAYLISTS, JSON.stringify(items));
