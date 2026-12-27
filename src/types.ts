@@ -39,9 +39,7 @@ export interface MusicTrack {
   tags: string[];
   isExplicit: boolean;
   isInstrumental: boolean;
-  source: "Audius" | "AppleMusic";
-  appleMusicId?: string;
-  appleMusicUrl?: string;
+  source: "Audius";
   previewUrl?: string;
 }
 
