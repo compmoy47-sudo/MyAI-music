@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
 import { clearLegacyAppleSettings, getApiKey, getFavorites, getPlaylists, saveApiKey, saveFavorites, savePlaylists } from "./lib/storage";
 import { publishDiscoveries, searchSharedCatalog } from "./lib/cloudCatalog";
+import { searchMusicEverywhere, type CatalogProvider } from "./lib/musicProviders";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
 import { russianArtistGroups, russianArtists } from "./data/russianArtists";
 import ExternalSources from "./components/ExternalSources";
@@ -104,7 +105,7 @@ function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd,
     </button>
     <button className="track-info" onClick={() => onPlay(track)}>
       <Cover track={track} small/>
-      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small>{track.albumName && <small className="track-album">{track.albumName}</small>}<small className="track-provider">AUDIUS</small></span>
+      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small>{track.albumName && <small className="track-album">{track.albumName}</small>}<small className="track-provider">{track.source.toUpperCase()}</small></span>
     </button>
     <span className="track-genre">{track.genre}</span>
     <span className="track-count">{track.playCount ? shortNumber(track.playCount) : "—"}</span>
@@ -123,6 +124,7 @@ export default function App() {
   const [keyDraft, setKeyDraft] = useState(() => getApiKey() || import.meta.env.VITE_AUDIUS_API_KEY || "");
   const [trending, setTrending] = useState<MusicTrack[]>([]);
   const [results, setResults] = useState<MusicTrack[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<{name: CatalogProvider; status: "ok" | "empty" | "unconfigured" | "error"; count: number}[]>([]);
   const [artistResults, setArtistResults] = useState<AudiusArtist[]>([]);
   const [followedArtists, setFollowedArtists] = useState<AudiusArtist[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-followed-artists") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
   const [selectedArtist, setSelectedArtist] = useState<AudiusArtist | null>(null);
@@ -209,7 +211,8 @@ export default function App() {
   useEffect(() => {
     if (!current || !audio.current) return;
     const player = audio.current;
-    player.src = getStreamUrl(current.id, apiKey);
+    if (current.embedUrl) { player.pause(); setPlaying(true); return; }
+    player.src = current.streamUrl || getStreamUrl(current.id, apiKey);
     player.load();
     void player.play().then(() => setPlaying(true)).catch(() => {
       setPlaying(false); notify("Поток недоступен. Возможно, у трека есть ограничения.");
@@ -287,7 +290,7 @@ export default function App() {
       // Share provider metadata so other MyAI Music users can reuse this discovery.
       // A cloud outage must never break ordinary provider search.
       try {
-        await publishDiscoveries(items);
+        await publishDiscoveries(items.filter((item) => item.source === "Audius"));
         const shared = await searchSharedCatalog(query, 40);
         const seenShared = new Set(items.map((item) => `${item.source}:${item.id}`));
         const additions = shared.filter((item) => !seenShared.has(`${item.source}:${item.id}`));
@@ -603,7 +606,7 @@ export default function App() {
       </div>
       <div className="player-volume">{volume===0?<VolumeX size={17}/>:<Volume2 size={17}/>}<input type="range" min="0" max="1" step=".01" value={volume} onChange={(e)=>setVolume(Number(e.target.value))} aria-label="Громкость"/><button className={sleepTimerEnd ? "tiny-icon sleep-active" : "tiny-icon"} onClick={cycleSleepTimer} title={sleepTimerEnd ? "Таймер сна: " + Math.max(1, Math.ceil((sleepTimerEnd-Date.now())/60000)) + " мин. · нажми для смены" : "Таймер сна"} aria-label="Таймер сна"><Clock3 size={17}/>{sleepTimerEnd && <small>{Math.max(1, Math.ceil((sleepTimerEnd-Date.now())/60000))}</small>}</button><button className="tiny-icon queue-open" onClick={() => go("queue")} title={"Очередь: " + queue.length} aria-label="Открыть очередь"><ListMusic size={17}/><small>{queue.length}</small></button></div>
     </footer>
-    <audio ref={audio} onTimeUpdate={(e)=>setPosition(e.currentTarget.currentTime)} onLoadedMetadata={(e)=>setDuration(e.currentTarget.duration||0)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{if(repeat&&audio.current){audio.current.currentTime=0;void audio.current.play();}else next();}}/>
+    {current?.embedUrl && <div className="external-player-dock"><div className="external-player-label">{current.source} · официальный плеер</div><iframe key={current.embedUrl} src={current.embedUrl} title={`${current.source} player`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen loading="lazy"/></div>}\n    <audio ref={audio} onTimeUpdate={(e)=>setPosition(e.currentTarget.currentTime)} onLoadedMetadata={(e)=>setDuration(e.currentTarget.duration||0)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{if(repeat&&audio.current){audio.current.currentTime=0;void audio.current.play();}else next();}}/>
     {toast && <div className="toast"><Check size={15}/>{toast}</div>}
   </div>;
 }
