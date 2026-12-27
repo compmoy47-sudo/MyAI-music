@@ -39,8 +39,12 @@ export interface MusicTrack {
   tags: string[];
   isExplicit: boolean;
   isInstrumental: boolean;
-  source: "Audius";
+  source: "Audius" | "Jamendo" | "Openverse" | "Internet Archive" | "Wikimedia Commons" | "ccMixter" | "YouTube" | "SoundCloud";
   previewUrl?: string;
+  streamUrl?: string;
+  embedUrl?: string;
+  sourceUrl?: string;
+  license?: string;
 }
 
 export interface UserPlaylist {
