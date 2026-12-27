@@ -20,6 +20,6 @@ npx wrangler secret put SOUNDCLOUD_CLIENT_SECRET --config workers/music-api/wran
 npx wrangler secret put JAMENDO_CLIENT_ID --config workers/music-api/wrangler.toml
 ```
 
-Then set the GitHub repository Actions variable `VITE_MUSIC_API_PROXY_URL` to the deployed worker URL. Push to `main) to rebuild the browser and Windows app with the shared endpoint.
+Then set the GitHub repository Actions variable `VITE_MUSIC_API_PROXY_URL` to the deployed worker URL. Push to `main` to rebuild the browser and Windows app with the shared endpoint.
 
 The end user does not need Cloudflare, Wrangler, API accounts, or provider keys. Only the project maintainer configures the worker once.
