@@ -242,3 +242,20 @@ body{background:radial-gradient(ellipse at 12% 8%,#40216b35 0,transparent 34%),r
 .external-embed iframe{display:block;width:min(100%,640px);height:360px;border:0;border-radius:10px;background:#08080d}
 .external-embed small{display:block;margin-top:9px;color:#858397;font-size:10px;line-height:1.5}
 @media(max-width:700px){.external-sources{padding:14px}.external-search-row{flex-wrap:wrap}.external-query{flex-basis:100%}.external-search-row .button{flex:1}.external-link-form{flex-direction:column;align-items:stretch}.external-link-form .button{width:100%}.external-embed iframe{height:220px}}
+
+.catalog-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.catalog-card{min-width:0;padding:13px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.025);display:flex;flex-direction:column;gap:7px}
+.catalog-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+.catalog-card-head b{font-size:13px}
+.catalog-card small,.catalog-recommend-row small{color:var(--muted);font-size:11px;line-height:1.45}
+.catalog-card em{font-size:11px;color:var(--accent);font-style:normal;line-height:1.4}
+.catalog-state{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:3px 7px}
+.catalog-state.ready{color:#8ce5b5;border-color:rgba(90,210,150,.25)}
+.catalog-state.setup{color:#f2c879;border-color:rgba(242,200,121,.25)}
+.catalog-recommend-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:14px 0}
+.catalog-recommend-row>div{display:flex;flex-direction:column;gap:4px}
+.external-player-dock{position:fixed;right:24px;bottom:104px;z-index:30;width:min(380px,calc(100vw - 32px));padding:10px;border:1px solid var(--line);border-radius:16px;background:rgba(15,18,28,.96);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.external-player-label{font-size:11px;color:var(--muted);margin:0 0 7px}
+.external-player-dock iframe{display:block;width:100%;height:166px;border:0;border-radius:10px;background:#111}
+@media(max-width:900px){.catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.catalog-grid{grid-template-columns:1fr}.catalog-recommend-row{align-items:flex-start;flex-direction:column}.external-player-dock{right:12px;bottom:92px;width:calc(100vw - 24px)}}
