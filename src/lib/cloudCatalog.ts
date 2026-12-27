@@ -2,7 +2,7 @@ import type { MusicTrack } from "../types";
 
 type CloudRow = {
   id: string; title: string; artist: string; album_name: string | null; duration: number; artwork_url: string | null; preview_url: string | null;
-  genre: string | null; source: "Audius" | "AppleMusic"; provider_track_id: string;
+  genre: string | null; source: string; provider_track_id: string;
   provider_url: string | null; explicit: boolean; instrumental: boolean;
 };
 
