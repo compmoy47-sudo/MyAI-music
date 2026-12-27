@@ -17,9 +17,9 @@ function headers(extra: Record<string,string> = {}) {
 function toPayload(track: MusicTrack) {
   return {
     title: track.title, artist: track.artist, album_name: track.albumName || null, preview_url: track.previewUrl || null, duration: Math.round(track.duration || 0),
-    artwork_url: track.artwork || null, genre: track.genre || null, source: track.source,
-    provider_track_id: track.source === "AppleMusic" ? (track.appleMusicId || track.id) : track.id,
-    provider_url: track.appleMusicUrl || track.permalink || null,
+    artwork_url: track.artwork || null, genre: track.genre || null, source: "Audius",
+    provider_track_id: track.id,
+    provider_url: track.permalink || null,
     explicit: Boolean(track.isExplicit), instrumental: Boolean(track.isInstrumental),
   };
 }
@@ -29,7 +29,7 @@ function fromRow(row: CloudRow): MusicTrack {
     id: row.provider_track_id, title: row.title, artist: row.artist, albumName: row.album_name || undefined, previewUrl: row.preview_url || undefined, duration: row.duration || 0,
     artwork: row.artwork_url || "", genre: row.genre || "Не указан", mood: "", playCount: 0,
     permalink: row.provider_url || "", tags: [], isExplicit: row.explicit, isInstrumental: row.instrumental,
-    source: row.source, ...(row.source === "AppleMusic" ? { appleMusicId: row.provider_track_id, appleMusicUrl: row.provider_url || undefined } : {}),
+    source: "Audius",
   };
 }
 
@@ -53,5 +53,5 @@ export async function searchSharedCatalog(query: string, limit = 40): Promise<Mu
   });
   const response = await fetch(`${endpoint}/rest/v1/catalog_tracks?${params}`, { headers: headers() });
   if (!response.ok) throw new Error(`Cloud catalog read failed (${response.status})`);
-  return (await response.json() as CloudRow[]).map(fromRow);
+  return (await response.json() as CloudRow[]).filter((row) => row.source === "Audius").map(fromRow);
 }
