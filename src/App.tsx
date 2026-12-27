@@ -131,8 +131,8 @@ export default function App() {
   const [artistHasMore, setArtistHasMore] = useState(false);
   const [artistLoading, setArtistLoading] = useState(false);
   const [favorites, setFavorites] = useState<MusicTrack[]>(getFavorites);
-  const [queue, setQueue] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-queue") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
-  const [history, setHistory] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-history") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
+  const [queue, setQueue] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-queue") || "[]"); return Array.isArray(value) ? value.filter((track) => track?.source === "Audius") : []; } catch { return []; } });
+  const [history, setHistory] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-history") || "[]"); return Array.isArray(value) ? value.filter((track) => track?.source === "Audius") : []; } catch { return []; } });
   const [sleepTimerMinutes, setSleepTimerMinutes] = useState(0);
   const [sleepTimerEnd, setSleepTimerEnd] = useState(0);
   const [playlists, setPlaylists] = useState<UserPlaylist[]>(getPlaylists);
@@ -576,8 +576,8 @@ export default function App() {
 
         {page === "settings" && <section className="settings">
           <div className="settings-intro"><div className="settings-symbol"><Settings size={24}/></div><div><small>MYAI MUSIC</small><h2>Настройки источников</h2><p>Подключай музыкальные каталоги.</p></div></div>
-          <div className="settings-card"><div className="provider-head"><div className="provider-logo">A</div><div><b>Audius</b><span>Открытый музыкальный каталог</span></div><label className={apiKey?"badge ok":"badge"}>{apiKey?"Ключ сохранён":"Не настроено"}</label></div>
-            <p>Audius предоставляет поиск треков, исполнителей и потоковое воспроизведение. Бесплатный API-ключ можно получить на портале разработчиков.</p>
+          <div className="settings-card"><div className="provider-head"><div className="provider-logo">A</div><div><b>Audius</b><span>Открытый музыкальный каталог</span></div><label className={apiKey?"badge ok":"badge"}>{apiKey?"Ключ сохранён":"Работает без ключа"}</label></div>
+            <p>Audius предоставляет поиск треков, исполнителей и потоковое воспроизведение. Поиск и прослушивание публичных треков работают без ключа; бесплатный публичный API Key нужен только для повышения лимитов.</p>
             <label className="input-label" htmlFor="api-key">Публичный API Key</label><input id="api-key" className="api-input" type="password" autoComplete="off" value={keyDraft} onChange={(e)=>setKeyDraft(e.target.value)} placeholder="Вставь Audius API Key"/>
             <div className="settings-buttons"><button className="button primary" onClick={saveKey}><Check size={15}/>Сохранить</button><button className="button subtle" disabled={busy} onClick={() => void testKey()}><Activity size={15}/>Проверить</button><a href="https://api.audius.co/plans" target="_blank" rel="noreferrer">Получить API Key <ArrowRight size={14}/></a></div>
             <div className="security">ⓘ Используй только публичный API Key. Не вставляй Bearer Token или секрет приложения. Ключ хранится локально в этом браузере и не отправляется на наш сервер.</div>
@@ -589,7 +589,7 @@ export default function App() {
           </div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo jamendo">J</div><div><b>Jamendo</b><span>Независимая музыка</span></div><label className="badge later">Позже</label></div><p>Добавим после регистрации API Client ID и проверки условий использования. Для коммерческого использования требуется отдельное согласование лицензии.</p></div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo licensed">♫</div><div><b>Лицензированные каталоги</b><span>Лейблы и дистрибьюторы</span></div><label className="badge later">Планируется</label></div><p>Подключение крупных каталогов возможно через официальные договоры с правообладателями.</p></div>
-          <div className="settings-foot">Версия 0.3.1 · Очередь, история, избранное и плейлисты хранятся на этом устройстве. Каталог Audius и официальные плееры YouTube и SoundCloud.</div>
+          <div className="settings-foot">Версия 0.4.1 · Очередь, история, избранное и плейлисты хранятся на этом устройстве. Каталог Audius и официальные плееры YouTube и SoundCloud.</div>
         </section>}
       </div></div>
     </main>
