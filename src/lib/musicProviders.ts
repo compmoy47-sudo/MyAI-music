@@ -158,7 +158,7 @@ function uniqueTracks(tracks: MusicTrack[]): MusicTrack[] {
 
 export async function searchRecommendedArtistsByProvider(artists: string[], audiusKey: string): Promise<CatalogSearchResult> {
   const assignments = providerSearchers.map(([name], index) => ({ name, artists: artists.slice(index * 2, index * 2 + 2) }));
-  const settled = await Promise.all(providerSearchers.map(async ([name, searcher], index) => {
+  const settled = await Promise.allSettled(providerSearchers.map(async ([name, searcher], index) => {
     const assigned = assignments[index].artists;
     if (!assigned.length) return [] as MusicTrack[];
     const queries = await Promise.allSettled(assigned.map(artist => name === "Audius" ? searchAudiusTracks(artist, audiusKey, 15) : searcher(artist)));
