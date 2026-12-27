@@ -24,12 +24,12 @@ const cors = {
 const json = (body: unknown, status = 200, cache = "public, max-age=300") =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": cache } });
 
-async function youtube(query: string, env: Env): Promise<NormalizedTrack[]> {
+interface YouTubeSearchItem {\n  id?: { videoId?: string };\n  snippet?: { title?: string; channelTitle?: string; thumbnails?: { medium?: { url?: string } } };\n}\n\nasync function youtube(query: string, env: Env): Promise<NormalizedTrack[]> {
   if (!env.YOUTUBE_API_KEY) throw new Error("YouTube API credentials are not configured");
   const params = new URLSearchParams({ part: "snippet", type: "video", videoEmbeddable: "true", maxResults: "15", q: query, key: env.YOUTUBE_API_KEY });
   const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
   if (!response.ok) throw new Error(`YouTube API returned ${response.status}`);
-  const data = await response.json() as { items?: Array<{ id?: { videoId?: string }; snippet?: { title?: string; channelTitle?: string; thumbnails?: { medium?: { url?: string } } }> }> };
+  const data = await response.json() as { items?: YouTubeSearchItem[] };
   return (data.items || []).flatMap(item => {
     const id = item.id?.videoId;
     if (!id) return [];
