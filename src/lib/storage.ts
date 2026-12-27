@@ -3,8 +3,6 @@ import type { MusicTrack, UserPlaylist } from "../types";
 const FAVORITES = "myai-music:favorites:v1";
 const PLAYLISTS = "myai-music:playlists:v1";
 const API_KEY = "myai-music:audius-key";
-const APPLE_TOKEN_KEY = "myai-music:apple-developer-token";
-const APPLE_STOREFRONT_KEY = "myai-music:apple-storefront";
 
 // WebView storage can be unavailable in restricted/private contexts. Never let
 // a storage exception prevent React from mounting the entire application.
@@ -41,17 +39,15 @@ function remove(key: string): void {
   }
 }
 
-export const getFavorites = () => read<MusicTrack[]>(FAVORITES, []);
-export const getPlaylists = () => read<UserPlaylist[]>(PLAYLISTS, []);
+export const getFavorites = () => read<MusicTrack[]>(FAVORITES, []).filter((track) => track?.source === "Audius");
+export const getPlaylists = () => read<UserPlaylist[]>(PLAYLISTS, []).map((playlist) => ({ ...playlist, tracks: (playlist.tracks || []).filter((track) => track?.source === "Audius") }));
 export const getApiKey = () => readString(API_KEY);
-export const getAppleToken = () => readString(APPLE_TOKEN_KEY);
-export const getAppleStorefront = () => readString(APPLE_STOREFRONT_KEY, "de");
 export const saveFavorites = (items: MusicTrack[]) => write(FAVORITES, JSON.stringify(items));
 export const savePlaylists = (items: UserPlaylist[]) => write(PLAYLISTS, JSON.stringify(items));
 export const saveApiKey = (value: string) => value.trim()
   ? write(API_KEY, value.trim())
   : remove(API_KEY);
-export const saveAppleToken = (value: string) => value.trim()
-  ? write(APPLE_TOKEN_KEY, value.trim())
-  : remove(APPLE_TOKEN_KEY);
-export const saveAppleStorefront = (value: string) => write(APPLE_STOREFRONT_KEY, value.trim().toLowerCase());
+export const clearLegacyAppleSettings = () => {
+  remove("myai-music:apple-developer-token");
+  remove("myai-music:apple-storefront");
+};
