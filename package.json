@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "tsc -b --pretty && tsc --noEmit --strict --target ES2022 --lib ES2022,DOM --module ESNext workers/music-api/src/index.ts",
+    "typecheck": "tsc -b --pretty && tsc --noEmit -p workers/music-api/tsconfig.json",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build --bundles nsis",
