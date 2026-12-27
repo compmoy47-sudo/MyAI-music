@@ -150,7 +150,7 @@ const providerSearchers: [CatalogProvider, (query: string) => Promise<MusicTrack
 function uniqueTracks(tracks: MusicTrack[]): MusicTrack[] {
   const unique = new Map<string, MusicTrack>();
   for (const track of tracks) {
-    const key = `${track.title.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "")}|${track.artist.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "")}`;
+    const key = `${track.title.toLocaleLowerCase().replace(/[^a-z0-9а-яё]+/gi, "")}|${track.artist.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "")}`;
     if (!unique.has(key)) unique.set(key, track);
   }
   return [...unique.values()];
