@@ -135,7 +135,7 @@ export default function App() {
   const [artistLoading, setArtistLoading] = useState(false);
   const [favorites, setFavorites] = useState<MusicTrack[]>(getFavorites);
   const [queue, setQueue] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-queue") || "[]"); return Array.isArray(value) ? value.filter((track) => Boolean(track?.source)) : []; } catch { return []; } });
-  const [history, setHistory] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-history") || "[]"); return Array.isArray(value) ? value.filter((track) => track?.source === "Audius") : []; } catch { return []; } });
+  const [history, setHistory] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-history") || "[]"); return Array.isArray(value) ? value.filter((track) => Boolean(track?.source)) : []; } catch { return []; } });
   const [sleepTimerMinutes, setSleepTimerMinutes] = useState(0);
   const [sleepTimerEnd, setSleepTimerEnd] = useState(0);
   const [playlists, setPlaylists] = useState<UserPlaylist[]>(getPlaylists);
@@ -622,7 +622,8 @@ export default function App() {
       </div>
       <div className="player-volume">{volume===0?<VolumeX size={17}/>:<Volume2 size={17}/>}<input type="range" min="0" max="1" step=".01" value={volume} onChange={(e)=>setVolume(Number(e.target.value))} aria-label="Громкость"/><button className={sleepTimerEnd ? "tiny-icon sleep-active" : "tiny-icon"} onClick={cycleSleepTimer} title={sleepTimerEnd ? "Таймер сна: " + Math.max(1, Math.ceil((sleepTimerEnd-Date.now())/60000)) + " мин. · нажми для смены" : "Таймер сна"} aria-label="Таймер сна"><Clock3 size={17}/>{sleepTimerEnd && <small>{Math.max(1, Math.ceil((sleepTimerEnd-Date.now())/60000))}</small>}</button><button className="tiny-icon queue-open" onClick={() => go("queue")} title={"Очередь: " + queue.length} aria-label="Открыть очередь"><ListMusic size={17}/><small>{queue.length}</small></button></div>
     </footer>
-    {current?.embedUrl && <div className="external-player-dock"><div className="external-player-label">{current.source} · официальный плеер</div><iframe key={current.embedUrl} src={current.embedUrl} title={`${current.source} player`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen loading="lazy"/></div>}\n    <audio ref={audio} onTimeUpdate={(e)=>setPosition(e.currentTarget.currentTime)} onLoadedMetadata={(e)=>setDuration(e.currentTarget.duration||0)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{if(repeat&&audio.current){audio.current.currentTime=0;void audio.current.play();}else next();}}/>
+    {current?.embedUrl && <div className="external-player-dock"><div className="external-player-label">{current.source} · официальный плеер</div><iframe key={current.embedUrl} src={current.embedUrl} title={`${current.source} player`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen loading="lazy"/></div>}
+    <audio ref={audio} onTimeUpdate={(e)=>setPosition(e.currentTarget.currentTime)} onLoadedMetadata={(e)=>setDuration(e.currentTarget.duration||0)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{if(repeat&&audio.current){audio.current.currentTime=0;void audio.current.play();}else next();}}/>
     {toast && <div className="toast"><Check size={15}/>{toast}</div>}
   </div>;
 }
