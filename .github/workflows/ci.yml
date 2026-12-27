@@ -24,6 +24,7 @@ jobs:
       pages_ready: ${{ steps.configure-pages.outcome == 'success' }}
     env:
       VITE_BASE_PATH: /MyAI-music/
+      VITE_MUSIC_API_PROXY_URL: ${{ vars.VITE_MUSIC_API_PROXY_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -75,6 +76,8 @@ jobs:
   windows-installer:
     name: Windows EXE installer
     runs-on: windows-latest
+    env:
+      VITE_MUSIC_API_PROXY_URL: ${{ vars.VITE_MUSIC_API_PROXY_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
