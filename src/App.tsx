@@ -300,10 +300,6 @@ export default function App() {
       } catch (cloudError) {
         console.warn("MyAI Cloud Catalog is unavailable; continuing with provider results.", cloudError);
       }
-      if (title?.startsWith("Исполнитель: ")) {
-        const requestedArtist = normalizeArtistName(title.slice("Исполнитель: ".length));
-        items = items.filter((item) => normalizeArtistName(item.artist).includes(requestedArtist));
-      }
       setResults(items);
       if (kind === "clean" && !items.length) notify("Нет инструментальных треков с подходящими метаданными.");
     } catch (e) {
