@@ -6,8 +6,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
-import { getAppleMusicInstance, getAppleMusicPlaybackState, searchAppleTracks, searchItunesTracks, startAppleMusicTrack, toggleAppleMusicPlayback } from "./lib/appleMusic";
-import { getApiKey, getAppleStorefront, getAppleToken, getFavorites, getPlaylists, saveApiKey, saveAppleStorefront, saveAppleToken, saveFavorites, savePlaylists } from "./lib/storage";
+import { clearLegacyAppleSettings, getApiKey, getFavorites, getPlaylists, saveApiKey, saveFavorites, savePlaylists } from "./lib/storage";
 import { publishDiscoveries, searchSharedCatalog } from "./lib/cloudCatalog";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
 import { russianArtistGroups, russianArtists } from "./data/russianArtists";
@@ -105,14 +104,14 @@ function TrackRow({ track, index, active, playing, liked, onPlay, onLike, onAdd,
     </button>
     <button className="track-info" onClick={() => onPlay(track)}>
       <Cover track={track} small/>
-      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small>{track.albumName && <small className="track-album">{track.albumName}</small>}<small className="track-provider">{track.source === "AppleMusic" ? "APPLE MUSIC" : "AUDIUS"}</small></span>
+      <span className="track-text"><b>{track.title}</b><small>{track.artist}</small>{track.albumName && <small className="track-album">{track.albumName}</small>}<small className="track-provider">AUDIUS</small></span>
     </button>
     <span className="track-genre">{track.genre}</span>
     <span className="track-count">{track.playCount ? shortNumber(track.playCount) : "—"}</span>
     <span className="track-time">{time(track.duration)}</span>
     <div className="track-buttons">
       <button className={liked ? "tiny-icon liked" : "tiny-icon"} onClick={() => onLike(track)} aria-label="Избранное"><Heart size={16} fill={liked ? "currentColor" : "none"}/></button>
-      <button className="tiny-icon" onClick={() => onQueue(track)} aria-label="Добавить в очередь" title="В очередь"><ListPlus size={16}/></button><button className="tiny-icon" onClick={() => onAdd(track)} aria-label="Добавить в плейлист" title="В плейлист"><Plus size={16}/></button>{track.source === "AppleMusic" && track.appleMusicUrl && <a className="tiny-icon external-track-link" href={track.appleMusicUrl} target="_blank" rel="noreferrer" aria-label="Открыть в Apple Music" title="Открыть в Apple Music">↗</a>}
+      <button className="tiny-icon" onClick={() => onQueue(track)} aria-label="Добавить в очередь" title="В очередь"><ListPlus size={16}/></button><button className="tiny-icon" onClick={() => onAdd(track)} aria-label="Добавить в плейлист" title="В плейлист"><Plus size={16}/></button>
     </div>
   </div>;
 }
@@ -122,11 +121,6 @@ export default function App() {
   const [page, setPage] = useState<Page>("home");
   const [apiKey, setKey] = useState(() => getApiKey() || import.meta.env.VITE_AUDIUS_API_KEY || "");
   const [keyDraft, setKeyDraft] = useState(() => getApiKey() || import.meta.env.VITE_AUDIUS_API_KEY || "");
-  const [appleToken, setAppleToken] = useState(getAppleToken);
-  const [appleTokenDraft, setAppleTokenDraft] = useState(getAppleToken);
-  const [appleStorefront, setAppleStorefront] = useState(getAppleStorefront);
-  const [appleStorefrontDraft, setAppleStorefrontDraft] = useState(getAppleStorefront);
-  const [appleMusicActive, setAppleMusicActive] = useState(false);
   const [trending, setTrending] = useState<MusicTrack[]>([]);
   const [results, setResults] = useState<MusicTrack[]>([]);
   const [artistResults, setArtistResults] = useState<AudiusArtist[]>([]);
@@ -177,6 +171,7 @@ export default function App() {
     window.setTimeout(() => setToast(""), 2400);
   }, []);
 
+  useEffect(() => { clearLegacyAppleSettings(); }, []);
   useEffect(() => { saveFavorites(favorites); }, [favorites]);
   useEffect(() => { try { localStorage.setItem("myai-followed-artists", JSON.stringify(followedArtists)); } catch { /* Storage may be unavailable. */ } }, [followedArtists]);
   useEffect(() => { try { localStorage.setItem("myai-queue", JSON.stringify(queue)); } catch { /* Storage may be unavailable. */ } }, [queue]);
@@ -185,12 +180,11 @@ export default function App() {
     if (!sleepTimerEnd) return;
     const timer = window.setInterval(() => {
       if (Date.now() < sleepTimerEnd) return;
-      if (appleMusicActive && appleToken) void getAppleMusicInstance(appleToken, appleStorefront).then((music) => music.pause()).catch(() => undefined);
-      else audio.current?.pause();
+      audio.current?.pause();
       setPlaying(false); setSleepTimerEnd(0); setSleepTimerMinutes(0); notify("Таймер сна остановил воспроизведение");
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [sleepTimerEnd, appleMusicActive, appleToken, appleStorefront, notify]);
+  }, [sleepTimerEnd, notify]);
   useEffect(() => { savePlaylists(playlists); }, [playlists]);
 
   const loadTrending = useCallback(async () => {
@@ -200,22 +194,20 @@ export default function App() {
       setTrending(items);
       if (page === "home") setResults(items);
     } catch (audiusError) {
-      // Keep the home page useful without requiring users to obtain an Audius API key.
       try {
-        const publicCatalog = await searchItunesTracks("top hits", 50);
+        const publicCatalog = await searchTracks("top hits", apiKey, 50);
         setTrending(publicCatalog);
         if (page === "home") setResults(publicCatalog);
         setError("");
       } catch {
-        setError(audiusError instanceof Error ? audiusError.message : "Музыкальные источники временно недоступны.");
+        setError(audiusError instanceof Error ? audiusError.message : "Каталог Audius временно недоступен.");
       }
-    } finally { setBusy(false); }
-  }, [apiKey, page]);
+    } finally { setBusy(false); }  }, [apiKey, page]);
 
   useEffect(() => { void loadTrending(); }, [loadTrending]);
 
   useEffect(() => {
-    if (!current || !audio.current || current.source === "AppleMusic") return;
+    if (!current || !audio.current) return;
     const player = audio.current;
     player.src = getStreamUrl(current.id, apiKey);
     player.load();
@@ -226,77 +218,21 @@ export default function App() {
 
   useEffect(() => {
     if (audio.current) audio.current.volume = volume;
-    if (appleMusicActive && appleToken) {
-      void getAppleMusicInstance(appleToken, appleStorefront)
-        .then((music) => { music.player.volume = volume; })
-        .catch(() => undefined);
-    }
-  }, [volume, appleMusicActive, appleToken, appleStorefront]);
-
-  useEffect(() => {
-    if (!appleMusicActive || !appleToken) return;
-    let active = true;
-    const timer = window.setInterval(() => {
-      void getAppleMusicPlaybackState(appleToken, appleStorefront).then((state) => {
-        if (!active || !state) return;
-        setPosition(state.currentTime);
-        setDuration(state.duration);
-        setPlaying(state.isPlaying);
-      });
-    }, 500);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [appleMusicActive, appleToken, appleStorefront]);
+  }, [volume]);
 
   const play = useCallback((track: MusicTrack) => {
     if (current?.id === track.id) {
-      if (track.source === "AppleMusic" && appleMusicActive) {
-        void toggleAppleMusicPlayback(appleToken, appleStorefront)
-          .then(() => setPlaying((old) => !old))
-          .catch(() => notify("Apple Music не смог изменить состояние воспроизведения."));
-      } else if (audio.current) {
+      if (audio.current) {
         if (audio.current.paused) void audio.current.play().catch(() => notify("Не удалось продолжить воспроизведение."));
         else audio.current.pause();
       }
       return;
     }
-
     if (current && current.id !== track.id) setHistory((old) => [current, ...old.filter((item) => item.id !== current.id)].slice(0,100));
     setPosition(0);
     setDuration(track.duration || 0);
     setCurrent(track);
-
-    if (track.source === "AppleMusic") {
-      setAppleMusicActive(false);
-      if (audio.current) audio.current.pause();
-      if (appleToken && track.appleMusicId) {
-        void startAppleMusicTrack(track.appleMusicId, appleToken, appleStorefront)
-          .then(() => { setAppleMusicActive(true); setPlaying(true); })
-          .catch(() => {
-            if (track.previewUrl && audio.current) {
-              audio.current.src = track.previewUrl;
-              audio.current.load();
-              void audio.current.play().catch(() => notify("Apple Music preview недоступен."));
-            } else {
-              setPlaying(false);
-              notify("Для полного воспроизведения нужна авторизация и подписка Apple Music. Превью для этого трека нет.");
-            }
-          });
-      } else if (track.previewUrl && audio.current) {
-        audio.current.src = track.previewUrl;
-        audio.current.load();
-        void audio.current.play().catch(() => notify("Apple Music preview недоступен."));
-      } else {
-        setPlaying(false);
-        notify("Добавь Developer Token Apple Music или открой трек в Apple Music.");
-      }
-      return;
-    }
-
-    setAppleMusicActive(false);
-    if (current?.source === "AppleMusic" && appleMusicActive) {
-      void getAppleMusicInstance(appleToken, appleStorefront).then((music) => music.pause()).catch(() => undefined);
-    }
-  }, [current, appleMusicActive, appleToken, appleStorefront, notify]);
+  }, [current, notify]);
 
   const like = (track: MusicTrack) => setFavorites((old) => {
     const exists = old.some((item) => item.id === track.id);
@@ -340,30 +276,13 @@ export default function App() {
       const artistPromise = kind
         ? Promise.resolve([] as AudiusArtist[])
         : searchArtists(query, apiKey, 12);
-      const applePromise = appleToken
-        ? searchAppleTracks(query, appleToken, appleStorefront, 25).catch(() => [] as MusicTrack[])
-        : Promise.resolve([] as MusicTrack[]);
-      const publicApplePromise = searchItunesTracks(query, 50).catch(() => [] as MusicTrack[]);
-      const [trackOutcome, artistOutcome, appleOutcome, publicAppleOutcome] = await Promise.allSettled([trackPromise, artistPromise, applePromise, publicApplePromise]);
+      const [trackOutcome, artistOutcome] = await Promise.allSettled([trackPromise, artistPromise]);
       let items: MusicTrack[] = [];
       if (trackOutcome.status === "fulfilled") items = trackOutcome.value;
       else setError(trackOutcome.reason instanceof Error ? trackOutcome.reason.message : "Не удалось выполнить поиск треков.");
       if (artistOutcome.status === "fulfilled") setArtistResults(artistOutcome.value);
       else if (trackOutcome.status === "rejected") throw artistOutcome.reason;
-      const allApple = [
-        ...(appleOutcome.status === "fulfilled" ? appleOutcome.value : []),
-        ...(publicAppleOutcome.status === "fulfilled" ? publicAppleOutcome.value : []),
-      ];
-      // Merge the same recording across providers, preferring official Apple artwork and previews.
-      const merged = new Map<string, MusicTrack>();
-      for (const item of [...items, ...allApple]) {
-        const key = `${normalizeArtistName(item.title)}|${normalizeArtistName(item.artist)}|${Math.round((item.duration || 0) / 5)}`;
-        const previous = merged.get(key);
-        if (!previous || (!previous.artwork && item.artwork) || (item.source === "AppleMusic" && !previous.previewUrl)) {
-          merged.set(key, { ...previous, ...item, albumName: item.albumName || previous?.albumName });
-        }
-      }
-      items = [...merged.values()];
+      items = [...new Map(items.map((item) => [item.id, item])).values()];
       if (kind === "clean") items = items.filter((t) => t.isInstrumental && !t.isExplicit);
       // Share provider metadata so other MyAI Music users can reuse this discovery.
       // A cloud outage must never break ordinary provider search.
@@ -387,7 +306,7 @@ export default function App() {
       setArtistResults([]);
       setError(e instanceof Error ? e.message : "Ошибка поиска.");
     } finally { setBusy(false); }
-  }, [apiKey, trending, notify, appleToken, appleStorefront]);
+  }, [apiKey, trending, notify]);
 
   const openArtist = async (artist: AudiusArtist) => {
     setPage("artist"); setMobileOpen(false); setSelectedArtist(artist);
@@ -449,7 +368,7 @@ export default function App() {
   }, [queue, results, trending, current, shuffle, play]);
 
   const previous = () => {
-    if (current?.source !== "AppleMusic" && audio.current && position > 3) { audio.current.currentTime = 0; return; }
+    if (audio.current && position > 3) { audio.current.currentTime = 0; return; }
     const list = results.length ? results : trending;
     if (!list.length) return;
     const index = list.findIndex((t) => t.id === current?.id);
@@ -509,33 +428,6 @@ export default function App() {
   }, [current, playing, play, next, previous]);
 
   const submitSearch = (event: FormEvent) => { event.preventDefault(); void findMusic(search); };
-  const saveAppleSettings = () => {
-    const storefront = appleStorefrontDraft.trim().toLowerCase();
-    if (!/^[a-z]{2}$/.test(storefront)) {
-      notify("Storefront должен быть двухбуквенным кодом страны, например de или us.");
-      return;
-    }
-    saveAppleToken(appleTokenDraft);
-    saveAppleStorefront(storefront);
-    setAppleToken(appleTokenDraft.trim());
-    setAppleStorefront(storefront);
-    notify(appleTokenDraft.trim() ? "Настройки Apple Music сохранены" : "Токен Apple Music удалён");
-  };
-
-  const testAppleSettings = async () => {
-    setBusy(true); setError("");
-    try {
-      const items = await searchAppleTracks("The Weeknd", appleTokenDraft.trim(), appleStorefrontDraft.trim().toLowerCase(), 1);
-      saveAppleToken(appleTokenDraft);
-      saveAppleStorefront(appleStorefrontDraft.trim().toLowerCase());
-      setAppleToken(appleTokenDraft.trim());
-      setAppleStorefront(appleStorefrontDraft.trim().toLowerCase());
-      notify(`Apple Music подключён · тестовый поиск вернул ${items.length} результата`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Не удалось проверить Apple Music.");
-    } finally { setBusy(false); }
-  };
-
   const saveKey = () => {
     saveApiKey(keyDraft); setKey(keyDraft.trim()); setError("");
     notify(keyDraft.trim() ? "API-ключ сохранён на этом устройстве" : "API-ключ удалён");
@@ -692,18 +584,12 @@ export default function App() {
             {error && <div className="settings-error">{error}</div>}
           </div>
           <div className="settings-card provider-later">
-            <div className="provider-head"><div className="provider-logo licensed">A</div><div><b>Apple Music</b><span>Большой лицензированный каталог</span></div><label className={appleToken ? "badge ok" : "badge later"}>{appleToken ? "Токен сохранён" : "Не подключён"}</label></div>
-            <p>Официальный каталог Apple Music расширяет поиск песен. Для полного воспроизведения понадобится авторизация каждого пользователя и его собственная подписка Apple Music. Без подписки доступны только preview-фрагменты, если они предоставлены правообладателем.</p>
-            <label className="input-label" htmlFor="apple-token">Apple Music Developer Token (JWT)</label>
-            <input id="apple-token" className="api-input" type="password" autoComplete="off" value={appleTokenDraft} onChange={(e) => setAppleTokenDraft(e.target.value)} placeholder="Вставь Developer Token"/>
-            <label className="input-label storefront-label" htmlFor="apple-storefront">Storefront (страна каталога)</label>
-            <input id="apple-storefront" className="api-input" maxLength={2} value={appleStorefrontDraft} onChange={(e) => setAppleStorefrontDraft(e.target.value)} placeholder="de"/>
-            <div className="settings-buttons"><button className="button primary" onClick={saveAppleSettings}><Check size={15}/>Сохранить</button><button className="button subtle" disabled={busy || !appleTokenDraft.trim()} onClick={() => void testAppleSettings()}><Activity size={15}/>Проверить поиск</button><a href="https://developer.apple.com/documentation/applemusicapi/generating_developer_tokens" target="_blank" rel="noreferrer">Как получить токен <ArrowRight size={14}/></a></div>
-            <div className="security">Токен хранится локально на этом устройстве. Никогда не загружай сюда файл закрытого ключа .p8 или его содержимое — нужен только подписанный Developer Token.</div>
+            <div className="provider-head"><div className="provider-logo">♫</div><div><b>Audius</b><span>Основной каталог музыки</span></div><label className="badge ok">Активен</label></div>
+            <p>Поиск исполнителей и треков идёт через Audius. YouTube и SoundCloud доступны отдельными официальными встроенными плеерами.</p>
           </div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo jamendo">J</div><div><b>Jamendo</b><span>Независимая музыка</span></div><label className="badge later">Позже</label></div><p>Добавим после регистрации API Client ID и проверки условий использования. Для коммерческого использования требуется отдельное согласование лицензии.</p></div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo licensed">♫</div><div><b>Лицензированные каталоги</b><span>Лейблы и дистрибьюторы</span></div><label className="badge later">Планируется</label></div><p>Подключение крупных каталогов возможно через официальные договоры с правообладателями.</p></div>
-          <div className="settings-foot">Версия 0.3.1 · Очередь, история, избранное и плейлисты хранятся на этом устройстве. Каталоги Audius и Apple Music можно искать вместе.</div>
+          <div className="settings-foot">Версия 0.3.1 · Очередь, история, избранное и плейлисты хранятся на этом устройстве. Каталог Audius и официальные плееры YouTube и SoundCloud.</div>
         </section>}
       </div></div>
     </main>
