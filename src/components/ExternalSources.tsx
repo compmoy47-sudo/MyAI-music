@@ -1,4 +1,4 @@
-import { Layers3, Search, Youtube, Music2, Radio, Globe2, Archive, AudioLines, Cloud } from "lucide-react";
+import { Layers3 } from "lucide-react";
 import type { CatalogProvider } from "../lib/musicProviders";
 
 type ProviderStatus = { name: CatalogProvider; status: "ok" | "empty" | "unconfigured" | "error"; count: number };
