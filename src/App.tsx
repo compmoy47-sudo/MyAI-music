@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { getArtistProfile, getArtistTracks, getStreamUrl, getTrendingTracks, searchArtists, searchTracks } from "./lib/audius";
 import { clearLegacyAppleSettings, getApiKey, getFavorites, getPlaylists, saveApiKey, saveFavorites, savePlaylists } from "./lib/storage";
 import { publishDiscoveries, searchSharedCatalog } from "./lib/cloudCatalog";
-import { searchMusicEverywhere, type CatalogProvider } from "./lib/musicProviders";
+import { searchMusicEverywhere, searchRecommendedArtistsByProvider, type CatalogProvider } from "./lib/musicProviders";
 import type { AudiusArtist, CuratedPlaylist, MusicTrack, UserPlaylist } from "./types";
 import { russianArtistGroups, russianArtists } from "./data/russianArtists";
 import ExternalSources from "./components/ExternalSources";
@@ -125,6 +125,7 @@ export default function App() {
   const [trending, setTrending] = useState<MusicTrack[]>([]);
   const [results, setResults] = useState<MusicTrack[]>([]);
   const [catalogStatus, setCatalogStatus] = useState<{name: CatalogProvider; status: "ok" | "empty" | "unconfigured" | "error"; count: number}[]>([]);
+  const [recommendationAssignments, setRecommendationAssignments] = useState<{name: CatalogProvider; artists: string[]}[]>([]);
   const [artistResults, setArtistResults] = useState<AudiusArtist[]>([]);
   const [followedArtists, setFollowedArtists] = useState<AudiusArtist[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-followed-artists") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } });
   const [selectedArtist, setSelectedArtist] = useState<AudiusArtist | null>(null);
@@ -133,7 +134,7 @@ export default function App() {
   const [artistHasMore, setArtistHasMore] = useState(false);
   const [artistLoading, setArtistLoading] = useState(false);
   const [favorites, setFavorites] = useState<MusicTrack[]>(getFavorites);
-  const [queue, setQueue] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-queue") || "[]"); return Array.isArray(value) ? value.filter((track) => track?.source === "Audius") : []; } catch { return []; } });
+  const [queue, setQueue] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-queue") || "[]"); return Array.isArray(value) ? value.filter((track) => Boolean(track?.source)) : []; } catch { return []; } });
   const [history, setHistory] = useState<MusicTrack[]>(() => { try { const value = JSON.parse(localStorage.getItem("myai-history") || "[]"); return Array.isArray(value) ? value.filter((track) => track?.source === "Audius") : []; } catch { return []; } });
   const [sleepTimerMinutes, setSleepTimerMinutes] = useState(0);
   const [sleepTimerEnd, setSleepTimerEnd] = useState(0);
@@ -225,6 +226,7 @@ export default function App() {
 
   const play = useCallback((track: MusicTrack) => {
     if (current?.id === track.id) {
+      if (current.embedUrl) return;
       if (audio.current) {
         if (audio.current.paused) void audio.current.play().catch(() => notify("Не удалось продолжить воспроизведение."));
         else audio.current.pause();
@@ -274,14 +276,14 @@ export default function App() {
     setBusy(true); setError(""); setArtistResults([]);
     try {
       const trackPromise = kind === "popular" && trending.length
-        ? Promise.resolve(trending)
-        : searchTracks(query, apiKey, 40);
+        ? Promise.resolve({ tracks: trending, providers: [] as {name: CatalogProvider; status: "ok" | "empty" | "unconfigured" | "error"; count: number}[] })
+        : searchMusicEverywhere(query, apiKey);
       const artistPromise = kind
         ? Promise.resolve([] as AudiusArtist[])
         : searchArtists(query, apiKey, 12);
       const [trackOutcome, artistOutcome] = await Promise.allSettled([trackPromise, artistPromise]);
       let items: MusicTrack[] = [];
-      if (trackOutcome.status === "fulfilled") items = trackOutcome.value;
+      if (trackOutcome.status === "fulfilled") { items = trackOutcome.value.tracks; setCatalogStatus(trackOutcome.value.providers); }
       else setError(trackOutcome.reason instanceof Error ? trackOutcome.reason.message : "Не удалось выполнить поиск треков.");
       if (artistOutcome.status === "fulfilled") setArtistResults(artistOutcome.value);
       else if (trackOutcome.status === "rejected") throw artistOutcome.reason;
@@ -431,6 +433,20 @@ export default function App() {
   }, [current, playing, play, next, previous]);
 
   const submitSearch = (event: FormEvent) => { event.preventDefault(); void findMusic(search); };
+  const searchRecommendedCatalogs = async () => {
+    const artists = featuredArtists.slice(0, 16);
+    setPage("search"); setHeading("Рекомендации MyAI по каталогам"); setActiveCollection(null);
+    setBusy(true); setError(""); setArtistResults([]);
+    try {
+      const result = await searchRecommendedArtistsByProvider(artists, apiKey);
+      setResults(result.tracks);
+      setCatalogStatus(result.providers);
+      setRecommendationAssignments(result.assignments || []);
+      if (!result.tracks.length) setError("Источники не вернули доступных треков. Проверь статус каталогов выше.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось собрать рекомендации.");
+    } finally { setBusy(false); }
+  };
   const saveKey = () => {
     saveApiKey(keyDraft); setKey(keyDraft.trim()); setError("");
     notify(keyDraft.trim() ? "API-ключ сохранён на этом устройстве" : "API-ключ удалён");
@@ -540,7 +556,7 @@ export default function App() {
         </>}
 
         {page === "search" && <>
-          <ExternalSources />
+          <ExternalSources providers={catalogStatus} assignments={recommendationAssignments} busy={busy} onSearchRecommendations={searchRecommendedCatalogs} />
           {activeCollection && <div className="collection-banner"><span>{activeCollection.icon}</span><div><small>ТЕМАТИЧЕСКАЯ ПОДБОРКА</small><h2>{activeCollection.title}</h2><p>{activeCollection.subtitle}</p></div></div>}
           {activeCollection?.kind === "clean" && <div className="info-note">Подборка отбирает инструментальные треки и исключает явные explicit-метки. Метаданные источника не позволяют гарантировать отсутствие ненормативной лексики во всех записях.</div>}
           {artistResults.length > 0 && <div className="artist-search-block"><div className="section-title"><div><small>ИСПОЛНИТЕЛИ</small><h2>Найденные артисты</h2></div><span className="muted">{artistResults.length}</span></div><div className="artist-grid">{artistResults.map((artist) => <button className="artist-card" key={artist.id} onClick={() => void openArtist(artist)}><span className="artist-avatar">{artist.avatar ? <img src={artist.avatar} alt="" loading="lazy"/> : <AudioLines size={22}/>}</span><b>{artist.name}</b><small>@{artist.handle || "Audius"}</small><em>{shortNumber(artist.followerCount)} подписчиков</em></button>)}</div></div>}
