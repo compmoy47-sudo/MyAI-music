@@ -174,7 +174,7 @@ const providerSearchers: [CatalogProvider, (query: string) => Promise<MusicTrack
 function uniqueTracks(tracks: MusicTrack[]): MusicTrack[] {
   const unique = new Map<string, MusicTrack>();
   for (const track of tracks) {
-    const key = `${track.title.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "")}|${track.artist.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "")}`;
+    const key = `${track.title.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")}|${track.artist.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")}`;
     if (!unique.has(key)) unique.set(key, track);
   }
   return [...unique.values()];
@@ -184,12 +184,17 @@ export async function searchRecommendedArtistsByProvider(artists: string[], audi
   const assignments = providerSearchers.map(([name], index) => ({ name, artists: artists.slice(index * 2, index * 2 + 2) }));
   const settled = await Promise.all(providerSearchers.map(async ([name, searcher], index) => {
     const assigned = assignments[index].artists;
-    if (!assigned.length) return { status: "fulfilled", value: [] as MusicTrack[] } as PromiseFulfilledResult<MusicTrack[]>;
+    if (!assigned.length) return [] as MusicTrack[];
     const queries = await Promise.allSettled(assigned.map(artist => name === "Audius" ? searchAudiusTracks(artist, audiusKey, 15) : searcher(artist)));
-    return { status: "fulfilled", value: queries.flatMap(result => result.status === "fulfilled" ? result.value : []) } as PromiseFulfilledResult<MusicTrack[]>;
+    const tracks = queries.flatMap(result => result.status === "fulfilled" ? result.value : []);
+    if (!tracks.length) {
+      const failure = queries.find((result): result is PromiseRejectedResult => result.status === "rejected");
+      if (failure) throw failure.reason;
+    }
+    return tracks;
   }));
   const providers = settled.map((result, index) => status(providerSearchers[index][0], result));
-  return { tracks: uniqueTracks(settled.flatMap(result => result.value)), providers, assignments };
+  return { tracks: uniqueTracks(settled.flatMap(result => result.status === "fulfilled" ? result.value : [])), providers, assignments };
 }
 
 function status(name: CatalogProvider, result: PromiseSettledResult<MusicTrack[]>): CatalogSearchResult["providers"][number] {
