@@ -1,67 +1,52 @@
-import { useState, type FormEvent } from "react";
-import { ExternalLink, Play, Search } from "lucide-react";
+import { Layers3, Search, Youtube, Music2, Radio, Globe2, Archive, AudioLines, Cloud } from "lucide-react";
+import type { CatalogProvider } from "../lib/musicProviders";
 
-type Provider = "youtube" | "soundcloud";
+type ProviderStatus = { name: CatalogProvider; status: "ok" | "empty" | "unconfigured" | "error"; count: number };
+type Assignment = { name: CatalogProvider; artists: string[] };
 
-function resolveEmbed(input: string): { provider: Provider; src: string; title: string } | null {
-  let url: URL;
-  try { url = new URL(input.trim()); } catch { return null; }
-  const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
-  if (host === "youtu.be" || host.endsWith("youtube.com")) {
-    const id = host === "youtu.be" ? url.pathname.slice(1).split("/")[0]
-      : url.pathname === "/watch" ? url.searchParams.get("v")
-      : url.pathname.startsWith("/shorts/") || url.pathname.startsWith("/embed/") ? url.pathname.split("/")[2] : null;
-    if (!id || !/^[\w-]{11}$/.test(id)) return null;
-    return { provider: "youtube", src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`, title: "YouTube" };
-  }
-  if (host === "soundcloud.com" || host.endsWith(".soundcloud.com")) {
-    if (!url.pathname.split("/").filter(Boolean).length) return null;
-    return { provider: "soundcloud", src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(url.toString())}&auto_play=true&hide_related=false&show_comments=false&visual=true`, title: "SoundCloud" };
-  }
-  return null;
-}
+const catalogInfo: { name: CatalogProvider; description: string }[] = [
+  { name: "Audius", description: "Независимые релизы и бесплатные стримы" },
+  { name: "Jamendo", description: "Музыка независимых артистов, лицензии CC" },
+  { name: "Openverse", description: "Поиск свободно лицензированного аудио" },
+  { name: "Internet Archive", description: "Открытые аудиоколлекции и архивы" },
+  { name: "Wikimedia Commons", description: "Свободные аудиофайлы и записи" },
+  { name: "ccMixter", description: "Ремиксы и независимая Creative Commons музыка" },
+  { name: "YouTube", description: "Официальный видеоплеер, нужен ключ проекта" },
+  { name: "SoundCloud", description: "Официальный плеер, нужен доступ API проекта" },
+];
 
-export default function ExternalSources() {
-  const [query, setQuery] = useState("");
-  const [url, setUrl] = useState("");
-  const [embed, setEmbed] = useState<ReturnType<typeof resolveEmbed>>(null);
-  const [error, setError] = useState("");
-
-  const searchOn = (provider: Provider) => {
-    const q = query.trim();
-    if (!q) { setError("Сначала введи название песни или исполнителя."); return; }
-    const target = provider === "youtube"
-      ? `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`
-      : `https://soundcloud.com/search?q=${encodeURIComponent(q)}`;
-    window.open(target, "_blank", "noopener,noreferrer");
-    setError("");
+export default function ExternalSources({ providers, assignments, busy, onSearchRecommendations }: {
+  providers: ProviderStatus[];
+  assignments: Assignment[];
+  busy: boolean;
+  onSearchRecommendations: () => void;
+}) {
+  const statusText = (name: CatalogProvider) => {
+    const current = providers.find(item => item.name === name);
+    if (!current) return "Ожидает поиска";
+    if (current.status === "ok") return `Найдено: ${current.count}`;
+    if (current.status === "empty") return "Совпадений нет";
+    if (current.status === "unconfigured") return "Нужна настройка проекта";
+    return "Источник недоступен";
   };
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const result = resolveEmbed(url);
-    if (!result) { setEmbed(null); setError("Не понял ссылку. Вставь обычную ссылку на видео YouTube или трек/плейлист SoundCloud."); return; }
-    setEmbed(result);
-    setError("");
-  };
-
   return <section className="external-sources">
-    <div className="section-title"><div><small>ЕЩЁ БОЛЬШЕ МУЗЫКИ</small><h2>YouTube и SoundCloud</h2></div><span className="muted">Без подписки</span></div>
-    <p className="external-note">Ищи полные версии на официальных площадках. Выбери результат и скопируй ссылку сюда — воспроизведение останется во встроенном плеере источника.</p>
-    <div className="external-search-row">
-      <label className="external-query"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") searchOn("youtube"); }} placeholder="Название песни или исполнитель"/></label>
-      <button className="button subtle" onClick={() => searchOn("youtube")}>YouTube <ExternalLink size={13}/></button>
-      <button className="button subtle" onClick={() => searchOn("soundcloud")}>SoundCloud <ExternalLink size={13}/></button>
+    <div className="section-title"><div><small>ЕДИНЫЙ ПОИСК</small><h2>Музыкальные каталоги MyAI</h2></div><span className="muted">8 источников</span></div>
+    <p className="external-note">Один запрос отправляется во все доступные каталоги. MyAI собирает результаты в общий список и убирает совпадающие записи. Полный трек доступен только там, где источник разрешает прямое воспроизведение или официальный embed.</p>
+    <div className="catalog-grid">
+      {catalogInfo.map((provider, index) => {
+        const status = providers.find(item => item.name === provider.name);
+        const assignment = assignments.find(item => item.name === provider.name);
+        return <div className="catalog-card" key={provider.name}>
+          <div className="catalog-card-head"><b>{provider.name}</b><span className={status?.status === "ok" ? "catalog-state ready" : status?.status === "unconfigured" ? "catalog-state setup" : "catalog-state"}>{statusText(provider.name)}</span></div>
+          <small>{provider.description}</small>
+          {assignment?.artists.length ? <em>Своя пара: {assignment.artists.join(" + ")}</em> : null}
+        </div>;
+      })}
     </div>
-    <form className="external-link-form" onSubmit={submit}>
-      <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Вставь ссылку на видео или трек..." aria-label="Ссылка на трек"/>
-      <button className="button primary" type="submit"><Play size={14} fill="currentColor"/>Открыть</button>
-    </form>
-    {error && <div className="external-error">{error}</div>}
-    {embed && <div className="external-embed">
-      <div className="external-embed-title"><b>{embed.title} · встроенный плеер</b><button className="link-button" onClick={() => setEmbed(null)}>Закрыть</button></div>
-      <iframe key={embed.src} src={embed.src} title={embed.title + " player"} allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowFullScreen loading="lazy"/>
-      <small>Плеер и правила показа рекламы контролирует площадка. Доступность полного трека зависит от автора, региона и настроек публикации.</small>
-    </div>}
+    <div className="catalog-recommend-row">
+      <div><b>Распределить рекомендации MyAI</b><small>Каждому каталогу назначается своя пара исполнителей из рекомендаций.</small></div>
+      <button className="button primary" disabled={busy} onClick={onSearchRecommendations}><Layers3 size={15}/>{busy ? "Ищем…" : "Собрать рекомендации"}</button>
+    </div>
+    <small className="external-note">Ключи YouTube, SoundCloud и Jamendo, если они понадобятся, настраиваются разработчиком один раз для всего приложения — пользователю вводить их не придётся. Не все площадки дают свободно искать и встраивать коммерческие записи.</small>
   </section>;
 }
