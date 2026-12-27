@@ -83,14 +83,29 @@ export default {
     if (url.pathname === "/health") return json({ ok: true, service: "MyAI Music API" }, 200, "no-store");
     if (url.pathname !== "/search" || request.method !== "GET") return json({ error: "Not found" }, 404);
     const provider = url.searchParams.get("provider") || "";
-    const query = (url.searchParams.get("q") || "").trim().slice(0, 120);
+    const query = (url.searchParams.get("q") || "").trim().replace(/\\s+/g, " ").slice(0, 120);
     if (!query) return json({ items: [] });
-    if (!["youtube", "soundcloud", "jamendo"].includes(provider)) return json({ error: "Unsupported provider" }, 400);
+    if (query.length < 2) return json({ error: "Search query is too short" }, 400, "no-store");
+    if (!["youtube", "soundcloud", "jamendo"].includes(provider)) return json({ error: "Unsupported provider" }, 400, "no-store");
+
+    // Cache successful catalog responses at the edge to reduce provider quota usage
+    // and avoid requesting a fresh SoundCloud OAuth token for repeated searches.
+    const cacheUrl = new URL(request.url);
+    cacheUrl.search = "";
+    cacheUrl.searchParams.set("provider", provider);
+    cacheUrl.searchParams.set("q", query.toLocaleLowerCase("en-US"));
+    const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
+    const cache = caches.default;
+    const cached = await cache.match(cacheKey);
+    if (cached) return new Response(cached.body, { status: cached.status, headers: cached.headers });
+
     try {
       const items = provider === "youtube" ? await youtube(query, env)
         : provider === "soundcloud" ? await soundcloud(query, env)
         : await jamendo(query, env);
-      return json({ items });
+      const response = json({ items }, 200, "public, max-age=600, s-maxage=600");
+      await cache.put(cacheKey, response.clone());
+      return response;
     } catch (error) {
       return json({ error: error instanceof Error ? error.message : "Provider request failed" }, 502, "no-store");
     }
