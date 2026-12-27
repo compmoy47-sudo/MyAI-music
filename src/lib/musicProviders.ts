@@ -5,6 +5,7 @@ export type CatalogProvider = "Audius" | "Jamendo" | "Openverse" | "Internet Arc
 export interface CatalogSearchResult {
   tracks: MusicTrack[];
   providers: { name: CatalogProvider; status: "ok" | "empty" | "unconfigured" | "error"; count: number }[];
+  assignments?: { name: CatalogProvider; artists: string[] }[];
 }
 
 const env = import.meta.env as ImportMetaEnv & {
@@ -159,6 +160,38 @@ async function searchSoundCloud(query: string): Promise<MusicTrack[]> {
   })] : []);
 }
 
+const providerSearchers: [CatalogProvider, (query: string) => Promise<MusicTrack[]>][] = [
+  ["Audius", (q) => searchAudiusTracks(q, "")],
+  ["Jamendo", searchJamendo],
+  ["Openverse", searchOpenverse],
+  ["Internet Archive", searchInternetArchive],
+  ["Wikimedia Commons", searchWikimedia],
+  ["ccMixter", searchCcMixter],
+  ["YouTube", searchYouTube],
+  ["SoundCloud", searchSoundCloud],
+];
+
+function uniqueTracks(tracks: MusicTrack[]): MusicTrack[] {
+  const unique = new Map<string, MusicTrack>();
+  for (const track of tracks) {
+    const key = `${track.title.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "")}|${track.artist.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "")}`;
+    if (!unique.has(key)) unique.set(key, track);
+  }
+  return [...unique.values()];
+}
+
+export async function searchRecommendedArtistsByProvider(artists: string[], audiusKey: string): Promise<CatalogSearchResult> {
+  const assignments = providerSearchers.map(([name], index) => ({ name, artists: artists.slice(index * 2, index * 2 + 2) }));
+  const settled = await Promise.all(providerSearchers.map(async ([name, searcher], index) => {
+    const assigned = assignments[index].artists;
+    if (!assigned.length) return { status: "fulfilled", value: [] as MusicTrack[] } as PromiseFulfilledResult<MusicTrack[]>;
+    const queries = await Promise.allSettled(assigned.map(artist => name === "Audius" ? searchAudiusTracks(artist, audiusKey, 15) : searcher(artist)));
+    return { status: "fulfilled", value: queries.flatMap(result => result.status === "fulfilled" ? result.value : []) } as PromiseFulfilledResult<MusicTrack[]>;
+  }));
+  const providers = settled.map((result, index) => status(providerSearchers[index][0], result));
+  return { tracks: uniqueTracks(settled.flatMap(result => result.value)), providers, assignments };
+}
+
 function status(name: CatalogProvider, result: PromiseSettledResult<MusicTrack[]>): CatalogSearchResult["providers"][number] {
   if (result.status === "rejected") {
     const message = String(result.reason || "");
@@ -181,10 +214,5 @@ export async function searchMusicEverywhere(query: string, audiusKey: string): P
   ];
   const settled = await Promise.allSettled(providers.map(([, promise]) => promise));
   const tracks = settled.flatMap(result => result.status === "fulfilled" ? result.value : []);
-  const unique = new Map<string, MusicTrack>();
-  for (const track of tracks) {
-    const key = `${track.title.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "")}|${track.artist.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, "")}`;
-    if (!unique.has(key)) unique.set(key, track);
-  }
-  return { tracks: [...unique.values()], providers: providers.map(([name], index) => status(name, settled[index])) };
+  return { tracks: uniqueTracks(tracks), providers: providers.map(([name], index) => status(name, settled[index])) };
 }
