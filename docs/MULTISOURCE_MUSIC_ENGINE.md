@@ -8,7 +8,9 @@ Find more playable music without showing duplicate recordings. A provider adapte
 - **Audius**: primary discovery and playable-stream adapter. Use the official REST API/SDK for search, trending, pagination and stream URLs. Read-only calls can work without credentials; configure an API key for production rate limits. Keep the Bearer Token server-side only.
 - **Jamendo**: optional independent-music provider. Enable only after registering the application and confirming the intended commercial/non-commercial license. Store the provider track ID and its playback/license terms.
 - **MusicBrainz**: metadata and identity resolver only. Use artist/release/recording lookups and ISRCs to identify recordings. It does not provide audio streams. Respect its one-request-per-second limit and non-commercial terms; obtain a commercial agreement before commercial use.
-- **Apple Music**: optional user-authorized licensed playback integration via MusicKit. Do not treat catalog metadata as an audio URL; full playback requires the appropriate user subscription and developer configuration.
+- **YouTube**: broad catalog through the official embedded player. Keep the official player visible and do not extract audio, hide ads, or bypass playback restrictions.
+- **SoundCloud**: independent catalog through the official embedded player. Availability depends on each track\’s embed permissions; preserve required attribution.
+- **MusicBrainz + Cover Art Archive**: metadata, artist identity, release history and artwork only. They do not provide playable audio; MusicBrainz API use is subject to rate limits and its licensing terms.
 - **Internet Archive**: optional public-domain/appropriately licensed audio adapter only. Inspect item-level metadata and rights; do not assume every audio item is reusable.
 
 ## Canonical track identity and de-duplication
