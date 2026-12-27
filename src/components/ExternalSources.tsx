@@ -33,7 +33,7 @@ export default function ExternalSources({ providers, assignments, busy, onSearch
     <div className="section-title"><div><small>ЕДИНЫЙ ПОИСК</small><h2>Музыкальные каталоги MyAI</h2></div><span className="muted">8 источников</span></div>
     <p className="external-note">Один запрос отправляется во все доступные каталоги. MyAI собирает результаты в общий список и убирает совпадающие записи. Полный трек доступен только там, где источник разрешает прямое воспроизведение или официальный embed.</p>
     <div className="catalog-grid">
-      {catalogInfo.map((provider, index) => {
+      {catalogInfo.map((provider) => {
         const status = providers.find(item => item.name === provider.name);
         const assignment = assignments.find(item => item.name === provider.name);
         return <div className="catalog-card" key={provider.name}>
