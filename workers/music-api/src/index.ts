@@ -83,7 +83,7 @@ export default {
     if (url.pathname === "/health") return json({ ok: true, service: "MyAI Music API" }, 200, "no-store");
     if (url.pathname !== "/search" || request.method !== "GET") return json({ error: "Not found" }, 404);
     const provider = url.searchParams.get("provider") || "";
-    const query = (url.searchParams.get("q") || "").trim().replace(/\\s+/g, " ").slice(0, 120);
+    const query = (url.searchParams.get("q") || "").trim().replace(/\s+/g, " ").slice(0, 120);
     if (!query) return json({ items: [] });
     if (query.length < 2) return json({ error: "Search query is too short" }, 400, "no-store");
     if (!["youtube", "soundcloud", "jamendo"].includes(provider)) return json({ error: "Unsupported provider" }, 400, "no-store");
