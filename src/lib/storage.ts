@@ -40,7 +40,7 @@ function remove(key: string): void {
 }
 
 export const getFavorites = () => read<MusicTrack[]>(FAVORITES, []).filter((track) => Boolean(track?.source) && track.source !== "AppleMusic");
-export const getPlaylists = () => read<UserPlaylist[]>(PLAYLISTS, []).map((playlist) => ({ ...playlist, tracks: (playlist.tracks || []).filter((track) => Boolean(track?.source) && track.source !== "AppleMusic")) }));
+export const getPlaylists = () => read<UserPlaylist[]>(PLAYLISTS, []).map((playlist) => ({ ...playlist, tracks: (playlist.tracks || []).filter((track) => Boolean(track?.source) && track.source !== "AppleMusic") }));
 export const getApiKey = () => readString(API_KEY);
 export const saveFavorites = (items: MusicTrack[]) => write(FAVORITES, JSON.stringify(items));
 export const savePlaylists = (items: UserPlaylist[]) => write(PLAYLISTS, JSON.stringify(items));
