@@ -600,9 +600,9 @@ export default function App() {
             <div className="security">ⓘ Используй только публичный API Key. Не вставляй Bearer Token или секрет приложения. Ключ хранится локально в этом браузере и не отправляется на наш сервер.</div>
             {error && <div className="settings-error">{error}</div>}
           </div>
-          <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo jamendo">J</div><div><b>Jamendo</b><span>Независимая музыка</span></div><label className="badge later">Позже</label></div><p>Добавим после регистрации API Client ID и проверки условий использования. Для коммерческого использования требуется отдельное согласование лицензии.</p></div>
+          <div className="settings-card"><div className="provider-head"><div className="provider-logo jamendo">♫</div><div><b>Дополнительные каталоги</b><span>Jamendo · YouTube · SoundCloud · Openverse · Internet Archive · Wikimedia · ccMixter</span></div><label className="badge later">Через поиск</label></div><p>Восемь источников подключены к общему поиску. Jamendo, YouTube и SoundCloud требуют серверной настройки проекта; остальные каталоги работают без ключей пользователя. Статус каждого источника смотри в разделе «Музыкальные каталоги» после поиска.</p></div>
           <div className="settings-card provider-later"><div className="provider-head"><div className="provider-logo licensed">♫</div><div><b>Лицензированные каталоги</b><span>Лейблы и дистрибьюторы</span></div><label className="badge later">Планируется</label></div><p>Подключение крупных каталогов возможно через официальные договоры с правообладателями.</p></div>
-          <div className="settings-foot">Версия 0.5.0 · Очередь, история, избранное и плейлисты хранятся на этом устройстве. Каталог Audius и официальные плееры YouTube и SoundCloud.</div>
+          <div className="settings-foot">Версия 0.5.1 · Очередь, история, избранное и плейлисты хранятся на этом устройстве. Каталог Audius и официальные плееры YouTube и SoundCloud.</div>
         </section>}
       </div></div>
     </main>
