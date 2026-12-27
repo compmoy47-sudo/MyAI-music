@@ -95,7 +95,7 @@ export default {
     cacheUrl.searchParams.set("provider", provider);
     cacheUrl.searchParams.set("q", query.toLocaleLowerCase("en-US"));
     const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
-    const cache = caches.default;
+    const cache = (caches as CacheStorage & { default: Cache }).default;
     const cached = await cache.match(cacheKey);
     if (cached) return new Response(cached.body, { status: cached.status, headers: cached.headers });
 
