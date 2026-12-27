@@ -272,7 +272,7 @@ export default function App() {
   const findMusic = useCallback(async (query: string, title?: string, kind?: CuratedPlaylist["kind"]) => {
     if (!query.trim()) return;
     setPage("search"); setMobileOpen(false); setHeading(title || `Поиск: ${query}`);
-    setActiveCollection(null); setSelectedPlaylist(null); setSelectedArtist(null);
+    setActiveCollection(null); setSelectedPlaylist(null); setSelectedArtist(null); setRecommendationAssignments([]);
     setBusy(true); setError(""); setArtistResults([]);
     try {
       const trackPromise = kind === "popular" && trending.length
@@ -623,7 +623,7 @@ export default function App() {
       <div className="player-volume">{volume===0?<VolumeX size={17}/>:<Volume2 size={17}/>}<input type="range" min="0" max="1" step=".01" value={volume} onChange={(e)=>setVolume(Number(e.target.value))} aria-label="Громкость"/><button className={sleepTimerEnd ? "tiny-icon sleep-active" : "tiny-icon"} onClick={cycleSleepTimer} title={sleepTimerEnd ? "Таймер сна: " + Math.max(1, Math.ceil((sleepTimerEnd-Date.now())/60000)) + " мин. · нажми для смены" : "Таймер сна"} aria-label="Таймер сна"><Clock3 size={17}/>{sleepTimerEnd && <small>{Math.max(1, Math.ceil((sleepTimerEnd-Date.now())/60000))}</small>}</button><button className="tiny-icon queue-open" onClick={() => go("queue")} title={"Очередь: " + queue.length} aria-label="Открыть очередь"><ListMusic size={17}/><small>{queue.length}</small></button></div>
     </footer>
     {current?.embedUrl && <div className="external-player-dock"><div className="external-player-label">{current.source} · официальный плеер</div><iframe key={current.embedUrl} src={current.embedUrl} title={`${current.source} player`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen loading="lazy"/></div>}
-    <audio ref={audio} onTimeUpdate={(e)=>setPosition(e.currentTarget.currentTime)} onLoadedMetadata={(e)=>setDuration(e.currentTarget.duration||0)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{if(repeat&&audio.current){audio.current.currentTime=0;void audio.current.play();}else next();}}/>
+    <audio ref={audio} onTimeUpdate={(e)=>setPosition(e.currentTarget.currentTime)} onLoadedMetadata={(e)=>setDuration(e.currentTarget.duration||0)} onPlay={()=>setPlaying(true)} onPause={()=>{if(!current?.embedUrl)setPlaying(false)}} onEnded={()=>{if(repeat&&audio.current){audio.current.currentTime=0;void audio.current.play();}else next();}}/>
     {toast && <div className="toast"><Check size={15}/>{toast}</div>}
   </div>;
 }
