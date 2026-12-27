@@ -288,7 +288,9 @@ export default function App() {
       if (artistOutcome.status === "fulfilled") setArtistResults(artistOutcome.value);
       else if (trackOutcome.status === "rejected") throw artistOutcome.reason;
       items = [...new Map(items.map((item) => [item.id, item])).values()];
-      if (kind === "clean") items = items.filter((t) => t.isInstrumental && !t.isExplicit);
+      // Third-party open catalogs do not expose reliable instrumental/explicit flags.
+      // The collection query already requests clean instrumental music; only exclude tracks explicitly marked as explicit.
+      if (kind === "clean") items = items.filter((t) => !t.isExplicit);
       // Share provider metadata so other MyAI Music users can reuse this discovery.
       // A cloud outage must never break ordinary provider search.
       try {
